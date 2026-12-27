@@ -1,6 +1,6 @@
 # 002: MIFS driver
 
-Status: Draft. A plan follows after v0.1.
+Status: Draft. The read-only half is planned and approved in `openspec/changes/add-mifs-driver-readonly`; writes follow in a later change.
 
 ## Problem
 
