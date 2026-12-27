@@ -24,7 +24,7 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 - [x] 4.1 Run `sparse` and `checkpatch`; verify there are no unexplained findings
 - [x] 4.2 Review the full module for locking, lifetimes, error paths and licensing; verify `0xFB` and `platform_profile` do not appear in the module source (DRV-002, DRV-015)
 - [x] 4.3 Write `kernel/tweakwing-mifs/README.md` with build, session and rollback steps; verify the maintainer has read the rollback before the first load
-- [ ] 4.4 Load the module in a VM with kernel debug options, where possible; verify it does not attach and logs no warnings, or record why this was skipped (DRV-001)
+- [x] 4.4 Load the module in a VM with kernel debug options, where possible; verify it does not attach and logs no warnings, or record why this was skipped (DRV-001)
 
 ## 5. Hardware session
 

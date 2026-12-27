@@ -84,6 +84,24 @@ Each step that changes modules or services needs the maintainer's approval in th
 
 **Rollback:** unload our module, clear `driver_override`, load `xiaomi_mifs`, enable the service, and compare with the recorded state. A reboot also restores the modules and `driver_override`, but not the disabled service.
 
+## VM results (task 4.4, 2026-12-27)
+
+QEMU with the Fedora 7.3.11 debug kernel (KASAN, lockdep, kmemleak). This is **not** hardware verification: the firmware was a fake ACPI device written from the same protocol notes, so it cannot confirm the protocol.
+
+| Scenario | Result |
+|---|---|
+| Other board | Module refuses to load, no attach |
+| TM2424 DMI, no control device | Loads, no attach |
+| Mode read unsupported | Probe fails and logs the reason |
+| Limit code 5 | Threshold reads 70, also in battery events |
+| Limit code 4, or limit unsupported | Threshold gives "no data available"; other event properties remain |
+| Root writes, unprivileged diagnostic read | Rejected |
+| Six concurrent readers | No mismatched values |
+| Suspend to idle, `pm_test` device level | Succeeds, values stay readable |
+| Ten reloads while the threshold and events are read | No failures, no files left |
+
+No KASAN, lockdep or kmemleak reports. `rmmod` is refused while a debugfs file is open, which is normal kernel protection.
+
 ## Risks / Trade-offs
 
 - [A driver bug crashes the kernel] → Small module, review and sparse before loading; save work before each session.

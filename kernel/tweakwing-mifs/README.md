@@ -75,7 +75,7 @@ readlink "$control/driver"        # must end in xiaomi_mifs
 
 Then compare `xicontrol status` with the recorded state.
 
-If the laptop hangs or `rmmod` fails, reboot. A reboot restores the modules and `driver_override`, but **not** the disabled service. Afterwards run:
+`rmmod` is refused while a debugfs file is open; close the reader and retry. If the laptop hangs or `rmmod` still fails, reboot. A reboot restores the modules and `driver_override`, but **not** the disabled service. Afterwards run:
 
 ```sh
 systemctl enable --now xiaomi-charge-limit.service
