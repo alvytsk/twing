@@ -1,0 +1,29 @@
+[package]
+name = "tweakwing"
+description = "Native laptop control center for Linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tweakwing-core.workspace = true
+futures.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { workspace = true, features = ["wayland"] }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_platform = { workspace = true, features = ["test-support"] }
+gpui_renderer_wgpu = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

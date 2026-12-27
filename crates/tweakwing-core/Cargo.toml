@@ -1,0 +1,17 @@
+[package]
+name = "tweakwing-core"
+description = "Domain types, charge policy and simulated hardware for Tweakwing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

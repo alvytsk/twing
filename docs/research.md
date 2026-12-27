@@ -1,0 +1,85 @@
+# Research
+
+Snapshot: 2026-12-27. Recheck kernel status before v0.2.
+
+Labels: **Upstream**, **Proposed**, **Third-party**, **Observed** (read on the reference laptop), **Unverified**.
+
+## Reference laptop (Observed)
+
+Fedora 45, kernel 7.3.11, niri 26.04, DMS 2.2.1, output scale 1.7, 60 and 120 Hz modes.
+
+| Area | Finding | Consequence |
+|---|---|---|
+| Charge limit | No `charge_control_end_threshold`; UPower reports `ChargeThresholdSupported=false` | No standard control path today |
+| Current limit | Set through the third-party `xiaomi_mifs` module and a boot/resume service | Existing owner to detect in v0.2 |
+| Battery | `cycle_count=-1`; full capacity is 105% of design | Model missing data and health above 100% |
+| Power supplies | Two USB-C supplies have `scope=Device` | Filter by scope, not only by type |
+| Profiles | One handler, `SoC Power Slider`: low-power, balanced, performance | Another handler may appear with a newer kernel |
+| Sensors | CPU temperature present; no fan sensor or keyboard backlight LED | Report as unsupported |
+| CPU power | RAPL `energy_uj` is readable by root only | Needs the daemon |
+| Services | `tuned`, `tuned-ppd` and UPower active; TLP and power-profiles-daemon absent | PPD API is served by tuned-ppd |
+
+## Kernel support for TM2424
+
+| Item | Status |
+|---|---|
+| [`bitland-mifs-wmi`](https://github.com/torvalds/linux/commits/master/drivers/platform/x86/bitland-mifs-wmi.c) base driver | Upstream, present in 7.3.11 |
+| TM2424 profiles, `redmi-wmi` merge, suspend error fix | Upstream in master; not in v7.4. Expected in 7.5 (inference) |
+| [Charge threshold, mic-mute LED, v2](https://lore-kernel.gnuweeb.org/platform-driver-x86/aydCB2pmfbo0BUYg@qby-laptop/T/), 2026-12-20 | Proposed. One review asking for changes; absent from master |
+| `xiaomi_mifs` DKMS ([xicontrol-linux](https://github.com/gogaport/xicontrol-linux)) | Third-party |
+| [mibookpro14-powerlimit](https://github.com/Xecuss/mibookpro14-powerlimit) | Third-party |
+
+Threshold behaviour in the proposed patch:
+
+- Levels are 40, 50, 60, 70, 80, 90 and 100%. Other values round to the nearest level, as the [sysfs ABI](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-class-power) allows.
+- A change first sets 100%, waits 80 ms, then sets the target. Redundant writes should be avoided.
+- The third-party projects report that the limit may need reapplying after resume or power loss.
+
+`xiaomi_mifs` binds the same WMI GUID as `bitland-mifs-wmi`. Moving to upstream support requires removing it. On the reference laptop its `/dev/xiaomi_mifs` node is world-writable and forwards packets to firmware unfiltered; Tweakwing must not use it.
+
+## Own driver feasibility (Observed)
+
+- Kernel 7.3.11 headers provide `wmidev_invoke_method`, `devm_battery_hook_register`, `power_supply_register_extension` and `devm_platform_profile_register`.
+- `kernel-devel`, DKMS and GCC are installed. Secure Boot and lockdown are off.
+- The `max-power` and `quiet` profile names already exist, so all five firmware modes map to standard names.
+- Powercap long-term and short-term limits exist and root can write them. Their effect is unverified.
+- No IIO light sensor is visible.
+
+## XiControl findings for TM2424 (Third-party)
+
+- Charge levels are 40, 50, 60, 70, 80 and 100%. It reports no 90% level, which contradicts the kernel patch.
+- Firmware loses the limit after sleep and AC changes, so it must be reapplied, including before suspend.
+- Fan speed, keyboard backlight level, GPU mode and CPU temperature are not available through MIFS.
+- Adapter power and battery health are readable.
+- Touchpad vibration and click force use a separate HID vendor channel, not MIFS.
+
+## Linux power stack
+
+- [Platform profile](https://docs.kernel.org/userspace-api/sysfs-platform_profile.html): with several handlers, the legacy file offers only common profiles and reads `custom` when they differ.
+- Fedora uses [tuned-ppd](https://fedoraproject.org/wiki/Changes/TunedAsTheDefaultPowerProfileManagementDaemon) to serve the power-profiles-daemon D-Bus API.
+- [UPower](https://upower.freedesktop.org/docs/Device.html) can enable a preset threshold through `EnableChargeThreshold`. It becomes a second possible owner once the kernel exposes the attribute.
+
+## Dux Shell (Observed in the 2.2.1 source)
+
+[Repository](https://github.com/duxlabs-dev/dux-shell), MIT.
+
+| Function | Behaviour | Impact |
+|---|---|---|
+| Power profile | Applies configured AC and battery profiles through the PPD API | Conflicts with v0.3 automatic switching |
+| Refresh rate | Can lower it on battery | Conflicts with automatic refresh switching |
+| Charge limit | Display and notification only; no hardware write | May disagree with the real limit |
+| Plugins | QML widgets with a JSON manifest | Integration point for v0.4 |
+
+## GPUI
+
+- [GPUI](https://github.com/zed-industries/gpui) 0.3.0 was published on 2026-12-09, Apache-2.0, pre-1.0.
+- Present in the published 0.3.0 source: AccessKit roles, tab stops, `focus_visible`, `observe_window_visibility`, reduced motion, layer-shell windows, and a [test harness](https://gpui.rs/docs/concepts/testing/) with a virtual clock.
+- The Wayland backend has many open issues, including [panics](https://github.com/zed-industries/gpui/issues/1065).
+- [GPUI Kit](https://gpui-kit.com/docs/) 1.1.0 pins GPUI `=0.3.0`, offers 75+ components and has released almost weekly.
+
+## Not verified
+
+- Building or running GPUI on the reference laptop (stopped at missing `fontconfig-devel`) or on Windows
+- GPUI idle CPU use and wakeups
+- Internal design of asusctl (MPL-2.0; only its repository layout was seen)
+- Behaviour of the proposed threshold patch on this laptop
