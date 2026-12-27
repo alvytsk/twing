@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-obj-m := tweakwing-mifs.o
+obj-m := twing-mifs.o
 
 ifeq ($(KERNELRELEASE),)
 
@@ -20,7 +20,7 @@ sparse:
 
 checkpatch:
 	perl $(KDIR)/scripts/checkpatch.pl --no-tree --strict --file \
-		protocol.h tweakwing-mifs.c test/protocol-test.c
+		protocol.h twing-mifs.c test/protocol-test.c
 
 clean:
 	$(MAKE) -C $(KDIR) M=$(CURDIR) clean

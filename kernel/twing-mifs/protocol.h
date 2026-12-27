@@ -4,8 +4,8 @@
  *
  * Uses no kernel services, so test/protocol-test.c can run it on the host.
  */
-#ifndef TWEAKWING_MIFS_PROTOCOL_H
-#define TWEAKWING_MIFS_PROTOCOL_H
+#ifndef TWING_MIFS_PROTOCOL_H
+#define TWING_MIFS_PROTOCOL_H
 
 #ifdef __KERNEL__
 #include <linux/errno.h>

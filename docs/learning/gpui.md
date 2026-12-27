@@ -1,6 +1,6 @@
 # GPUI for React developers
 
-Notes from building Tweakwing, for someone who knows React and TypeScript well. Everything here refers to **GPUI 0.3.0**, the version we pin; the `main` branch differs. Statements about internals were checked in the 0.3.0 source, and the redraw rules also with a render-counting test.
+Notes from building Twing, for someone who knows React and TypeScript well. Everything here refers to **GPUI 0.3.0**, the version we pin; the `main` branch differs. Statements about internals were checked in the 0.3.0 source, and the redraw rules also with a render-counting test.
 
 The document grows with the code. [Not used yet](#not-used-yet) lists what we have no example for.
 

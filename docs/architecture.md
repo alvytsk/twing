@@ -5,29 +5,29 @@ Status: Approved 2026-12-27
 ## v0.1 workspace
 
 ```
-crates/tweakwing       GPUI binary: window, screens, components, store
+crates/twing       GPUI binary: window, screens, components, store
         | Command                 ^ Snapshot, OperationFinished
         v                         |
-crates/tweakwing-core  domain types, capabilities, charge policy, simulator
+crates/twing-core  domain types, capabilities, charge policy, simulator
 ```
 
-`tweakwing-core` has no GPUI dependency and no clock of its own: time enters as input.
+`twing-core` has no GPUI dependency and no clock of its own: time enters as input.
 
 | Added in | Crate | Reason |
 |---|---|---|
-| v0.2 | `tweakwing-hardware`, `tweakwing-cli` (`tweakwingctl`) | Real sysfs discovery and a second front end |
-| v0.2 | `tweakwing-daemon` (`tweakwingd`), `tweakwing-client` | Privileged writes over D-Bus |
-| v0.2 | `kernel/tweakwing-mifs` (C, not a crate) | Firmware access with a standard ABI (ADR-0003) |
+| v0.2 | `twing-hardware`, `twing-cli` (`twingctl`) | Real sysfs discovery and a second front end |
+| v0.2 | `twing-daemon` (`twingd`), `twing-client` | Privileged writes over D-Bus |
+| v0.2 | `kernel/twing-mifs` (C, not a crate) | Firmware access with a standard ABI (ADR-0003) |
 | v0.3 | Session agent, form to be decided | niri, keys and brightness need the user session |
 
 ## Target system
 
 ```
-GUI, tweakwingctl, DMS plugin
+GUI, twingctl, DMS plugin
         | D-Bus
-tweakwingd (root) ---- policy, persistence, Polkit
+twingd (root) ---- policy, persistence, Polkit
         | sysfs
-tweakwing-mifs, power_supply, platform_profile, powercap
+twing-mifs, power_supply, platform_profile, powercap
         | WMI (allowlist)
 firmware
 ```
@@ -94,7 +94,7 @@ Detected from v0.2, resolved by the user:
 
 | Resource | Possible owners |
 |---|---|
-| MIFS WMI device | `xiaomi_mifs`, `bitland-mifs-wmi`, `tweakwing-mifs` |
-| Charge limit | UPower, `xiaomi_mifs` service, TLP, Tweakwing |
-| Power profile | tuned, DMS automation, kernel hotkey, Tweakwing |
-| Refresh rate | DMS automation, niri config, Tweakwing |
+| MIFS WMI device | `xiaomi_mifs`, `bitland-mifs-wmi`, `twing-mifs` |
+| Charge limit | UPower, `xiaomi_mifs` service, TLP, Twing |
+| Power profile | tuned, DMS automation, kernel hotkey, Twing |
+| Refresh rate | DMS automation, niri config, Twing |

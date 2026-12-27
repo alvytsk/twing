@@ -1,4 +1,4 @@
-//! Domain logic for Tweakwing. No UI, no I/O and no clock: time enters as input.
+//! Domain logic for Twing. No UI, no I/O and no clock: time enters as input.
 
 mod battery;
 mod capability;

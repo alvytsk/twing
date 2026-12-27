@@ -23,9 +23,9 @@ Protocol facts come from the [XiControl protocol notes](https://github.com/Oksio
 ### Two parts: pure protocol code and kernel glue
 
 ```
-kernel/tweakwing-mifs/
+kernel/twing-mifs/
   protocol.h          build requests, check replies, map limit codes
-  tweakwing-mifs.c    WMI, battery and debugfs glue
+  twing-mifs.c        WMI, battery and debugfs glue
   test/               host test program for protocol.h
   Makefile
 ```
@@ -57,7 +57,7 @@ Confirmed in the 7.3.11 source (task 3.1):
 
 ### Mode and watts through debugfs
 
-Files with mode 0400 in `/sys/kernel/debug/tweakwing-mifs/`: `performance_mode`, `charge_limit_code`, `adapter_watts`.
+Files with mode 0400 in `/sys/kernel/debug/twing-mifs/`: `performance_mode`, `charge_limit_code`, `adapter_watts`.
 
 Alternatives:
 
@@ -78,7 +78,7 @@ Each step that changes modules or services needs the maintainer's approval in th
 
 1. Record the limit, the mode, and the state of the service and modules.
 2. Disable `xiaomi-charge-limit.service`, so that it cannot restore the limit during observation.
-3. Set the control device's `driver_override` to `tweakwing-mifs`, so that `bitland_mifs_wmi` cannot take it.
+3. Set the control device's `driver_override` to `twing-mifs`, so that `bitland_mifs_wmi` cannot take it.
 4. Unload `xiaomi_mifs`, then load our module.
 5. Test and observe.
 

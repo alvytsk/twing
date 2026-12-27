@@ -4,7 +4,7 @@ use gpui::{
     Entity, Focusable, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext,
     WindowVisibility, px, size,
 };
-use tweakwing_core::{ChargeLevel, ChargeStatus, PolicyState, SimCommand, Simulator, Snapshot};
+use twing_core::{ChargeLevel, ChargeStatus, PolicyState, SimCommand, Simulator, Snapshot};
 
 use super::{Shell, bind_keys};
 use crate::{store::HardwareStore, theme::Theme};

@@ -1,12 +1,12 @@
 //! Renders screens to PNG files without a display. Run on demand:
 //!
-//! `TWEAKWING_SCREENSHOTS=/some/dir cargo test -p tweakwing -- --ignored screenshots`
+//! `TWING_SCREENSHOTS=/some/dir cargo test -p twing -- --ignored screenshots`
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use gpui::{HeadlessAppContext, Keystroke, px, size};
 use gpui_renderer_wgpu::CosmicTextSystem;
-use tweakwing_core::{ChargeLevel, Command, SimCommand, Simulator};
+use twing_core::{ChargeLevel, Command, SimCommand, Simulator};
 
 use super::{Shell, bind_keys};
 use crate::{assets::Assets, theme::Theme};
@@ -26,9 +26,8 @@ struct Shot {
 #[test]
 #[ignore = "needs a GPU driver and an output directory"]
 fn screenshots() {
-    let directory = PathBuf::from(
-        std::env::var_os("TWEAKWING_SCREENSHOTS").expect("TWEAKWING_SCREENSHOTS is not set"),
-    );
+    let directory =
+        PathBuf::from(std::env::var_os("TWING_SCREENSHOTS").expect("TWING_SCREENSHOTS is not set"));
     let sixty = Command::SetLimit(ChargeLevel::new(60).unwrap());
     let base = Shot {
         name: "",

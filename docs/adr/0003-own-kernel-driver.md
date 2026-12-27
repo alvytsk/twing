@@ -4,9 +4,9 @@ Status: Accepted 2026-12-27
 
 **Context.** The maintainer wants full control of the laptop. On TM2424, charge limits and firmware performance modes are reachable only through the MIFS WMI method, which needs a kernel driver on Linux. Upstream charge limit support is still a proposed patch.
 
-**Decision.** Ship a small out-of-tree driver, `tweakwing-mifs`, through DKMS:
+**Decision.** Ship a small out-of-tree driver, `twing-mifs`, through DKMS:
 
-- C, GPL-2.0-only, in `kernel/tweakwing-mifs/`
+- C, GPL-2.0-only, in `kernel/twing-mifs/`
 - Binds only the MIFS control GUID, only on DMI board TM2424
 - Exposes `charge_control_end_threshold` and `platform_profile`, the same ABI upstream uses
 - Accepts only an allowlist of known commands; no raw device node
@@ -14,7 +14,7 @@ Status: Accepted 2026-12-27
 
 **Consequences.**
 
-- UPower, tuned and DMS work with it without knowing about Tweakwing.
+- UPower, tuned and DMS work with it without knowing about Twing.
 - When upstream support is complete, users can drop our module and userspace keeps working.
 - It must replace `xiaomi_mifs`, and `bitland-mifs-wmi` must not bind the same device.
 - We maintain it across kernel updates. A driver bug can crash the kernel, so changes need review and staged hardware tests.

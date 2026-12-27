@@ -109,7 +109,7 @@ Units are integers: mW, mWh and whole percent. State transitions are in `docs/ar
 
 | Layer | Method |
 |---|---|
-| Policy, simulator | Unit and property tests in `tweakwing-core` |
+| Policy, simulator | Unit and property tests in `twing-core` |
 | Store, views, keyboard | GPUI tests with the virtual clock |
 | Appearance, scaling | Manual check on niri at scale 1.7 |
 | Screen reader | Manual check with Orca |

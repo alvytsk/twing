@@ -7,7 +7,7 @@ mod theme;
 mod views;
 
 use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
-use tweakwing_core::Simulator;
+use twing_core::Simulator;
 
 use crate::{theme::Theme, views::Shell};
 
@@ -44,10 +44,10 @@ fn window_options(cx: &App) -> WindowOptions {
         ))),
         window_min_size: Some(size(px(480.), px(480.))),
         titlebar: Some(TitlebarOptions {
-            title: Some("Tweakwing".into()),
+            title: Some("Twing".into()),
             ..Default::default()
         }),
-        app_id: Some("tweakwing".into()),
+        app_id: Some("twing".into()),
         ..Default::default()
     }
 }

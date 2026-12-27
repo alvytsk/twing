@@ -1,5 +1,5 @@
 use gpui::{Context, Entity, IntoElement, Render, Role, Subscription, Window, div, prelude::*, px};
-use tweakwing_core::{ChargeLevel, PowerSource, SimCommand, Speed};
+use twing_core::{ChargeLevel, PowerSource, SimCommand, Speed};
 
 use crate::{
     components::{Button, SegmentedControl, Switch},

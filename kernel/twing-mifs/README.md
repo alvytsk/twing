@@ -1,4 +1,4 @@
-# tweakwing-mifs
+# twing-mifs
 
 Read-only kernel driver for the MIFS firmware interface of the Xiaomi Book Pro 14 (TM2424). It sends three known firmware reads and contains no write command.
 
@@ -7,9 +7,9 @@ License: GPL-2.0-only ([ADR-0004](../../docs/adr/0004-licensing.md)). Do not cop
 | File | Access | Content |
 |---|---|---|
 | `/sys/class/power_supply/BAT0/charge_control_end_threshold` | all users, read-only | Limit in percent; "no data available" if unknown or unreadable |
-| `/sys/kernel/debug/tweakwing-mifs/performance_mode` | root, read-only | Raw mode code |
-| `/sys/kernel/debug/tweakwing-mifs/charge_limit_code` | root, read-only | Raw limit code |
-| `/sys/kernel/debug/tweakwing-mifs/adapter_watts` | root, read-only | Watts; 0 means none or not USB PD |
+| `/sys/kernel/debug/twing-mifs/performance_mode` | root, read-only | Raw mode code |
+| `/sys/kernel/debug/twing-mifs/charge_limit_code` | root, read-only | Raw limit code |
+| `/sys/kernel/debug/twing-mifs/adapter_watts` | root, read-only | Watts; 0 means none or not USB PD |
 
 The debugfs files are temporary diagnostics, not a stable interface.
 
@@ -50,9 +50,9 @@ control=$(echo /sys/bus/wmi/devices/B60BFB48-3E5B-49E4-A0E9-8CFFE1B3434B*)
 
    ```sh
    systemctl disable xiaomi-charge-limit.service
-   echo tweakwing-mifs > "$control/driver_override"
+   echo twing-mifs > "$control/driver_override"
    modprobe -r xiaomi_mifs
-   insmod ./tweakwing-mifs.ko
+   insmod ./twing-mifs.ko
    ```
 
 3. Check that the driver is bound and the log is clean:
@@ -65,7 +65,7 @@ control=$(echo /sys/bus/wmi/devices/B60BFB48-3E5B-49E4-A0E9-8CFFE1B3434B*)
 ## Rollback
 
 ```sh
-rmmod tweakwing_mifs
+rmmod twing_mifs
 echo > "$control/driver_override"
 modprobe xiaomi_mifs
 systemctl enable xiaomi-charge-limit.service

@@ -35,7 +35,7 @@ Threshold behaviour in the proposed patch:
 - A change first sets 100%, waits 80 ms, then sets the target. Redundant writes should be avoided.
 - The third-party projects report that the limit may need reapplying after resume or power loss.
 
-`xiaomi_mifs` binds the same WMI GUID as `bitland-mifs-wmi`. Moving to upstream support requires removing it. On the reference laptop its `/dev/xiaomi_mifs` node is world-writable and forwards packets to firmware unfiltered; Tweakwing must not use it.
+`xiaomi_mifs` binds the same WMI GUID as `bitland-mifs-wmi`. Moving to upstream support requires removing it. On the reference laptop its `/dev/xiaomi_mifs` node is world-writable and forwards packets to firmware unfiltered; Twing must not use it.
 
 ## Own driver feasibility (Observed)
 
@@ -47,7 +47,7 @@ Threshold behaviour in the proposed patch:
 
 ## Read-only driver sessions (Observed)
 
-First session, 2026-12-27, `tweakwing-mifs` on kernel 7.3.11, `xiaomi-charge-limit.service` disabled:
+First session, 2026-12-27, `twing-mifs` (then named `tweakwing-mifs`) on kernel 7.3.11, `xiaomi-charge-limit.service` disabled:
 
 - The protocol in `specs/002-mifs-driver` is confirmed for reads: Auto is mode `0x09`, a 70% limit is code 5. Both match what `xiaomi_mifs` reported before and after.
 - Adapter watts are 0 on battery and 30 with the connected USB PD charger. `xiaomi_mifs` also reports 30.

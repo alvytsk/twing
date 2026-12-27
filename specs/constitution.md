@@ -10,7 +10,7 @@ Rules for every milestone. Changing one requires an ADR.
 - **SEC-002** Every write validates the value, checks capability and authorization, reads the current value, skips redundant writes, applies, reads back, and reports typed errors.
 - **SEC-003** Privileged APIs are narrow and typed. Clients never supply paths, commands or register addresses.
 - **SEC-004** The GUI never needs root. The daemon never depends on GPUI or a graphical session.
-- **SEC-005** Tweakwing never silently competes with another power manager. It detects, reports, and lets the user choose the owner.
+- **SEC-005** Twing never silently competes with another power manager. It detects, reports, and lets the user choose the owner.
 - **SEC-006** Reports omit serial numbers, account data and home paths by default.
 
 ## Truthfulness
