@@ -22,10 +22,14 @@ typedef uint8_t u8;
 #define MIFS_BUFFER_SIZE	32
 
 #define MIFS_OPERATION_READ	0xfa
+#define MIFS_OPERATION_WRITE	0xfb
 #define MIFS_STATUS_OK		0x80
 #define MIFS_STATUS_UNSUPPORTED	0xe0
 
-/* Every firmware command this driver can send. All of them are reads. */
+/*
+ * Every read this driver can send. The only write is the charge limit, built by
+ * mifs_build_limit_request().
+ */
 enum mifs_read {
 	MIFS_READ_PERFORMANCE_MODE,
 	MIFS_READ_CHARGE_LIMIT,
@@ -92,6 +96,77 @@ static inline int mifs_limit_percent(u8 code)
 	default:
 		return -ENODATA;
 	}
+}
+
+/*
+ * Returns the supported level nearest to a percentage, or -EINVAL if it is out
+ * of range. A tie selects the lower level.
+ */
+static inline int mifs_round_limit(int percent)
+{
+	if (percent < 0 || percent > 100)
+		return -EINVAL;
+	if (percent <= 45)
+		return 40;
+	if (percent <= 55)
+		return 50;
+	if (percent <= 65)
+		return 60;
+	if (percent <= 75)
+		return 70;
+	if (percent <= 90)
+		return 80;
+	return 100;
+}
+
+/* Leaves the request untouched and returns -EINVAL for an unsupported level. */
+static inline int mifs_build_limit_request(int level, u8 request[MIFS_BUFFER_SIZE])
+{
+	u8 code;
+
+	switch (level) {
+	case 100:
+		code = 0;
+		break;
+	case 80:
+		code = 1;
+		break;
+	case 70:
+		code = 5;
+		break;
+	case 60:
+		code = 6;
+		break;
+	case 50:
+		code = 7;
+		break;
+	case 40:
+		code = 8;
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	memset(request, 0, MIFS_BUFFER_SIZE);
+	request[1] = MIFS_OPERATION_WRITE;
+	request[3] = mifs_commands[MIFS_READ_CHARGE_LIMIT].function;
+	request[4] = mifs_commands[MIFS_READ_CHARGE_LIMIT].argument;
+	request[6] = code;
+	return 0;
+}
+
+/*
+ * Returns 0 if the firmware accepted a limit write. Only the status byte is
+ * known for writes. It does not prove that the limit changed; read it back.
+ */
+static inline int mifs_check_limit_reply(const u8 *reply, size_t length)
+{
+	if (length < 2)
+		return -EPROTO;
+	if (reply[1] == MIFS_STATUS_UNSUPPORTED)
+		return -EOPNOTSUPP;
+
+	return reply[1] == MIFS_STATUS_OK ? 0 : -EPROTO;
 }
 
 #endif

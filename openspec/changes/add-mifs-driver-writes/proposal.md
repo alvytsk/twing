@@ -15,7 +15,7 @@ The read-only driver confirmed the protocol on TM2424, and the firmware enforces
 Not included:
 
 - **Performance modes.** They move to a later change, `add-mifs-driver-modes`. A second `platform_profile` handler would let `tuned` change firmware modes, and Quiet and Turbo fall back to Auto on battery. Both need their own design.
-- **Restoring the limit in the driver (DRV-006).** See the open decision in `design.md`.
+- **Restoring the limit in the driver (DRV-006).** The daemon does this; see `design.md`.
 - Installation, automatic loading and boot ownership. These belong to packaging.
 - Daemon, CLI or GUI integration.
 

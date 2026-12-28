@@ -18,11 +18,15 @@ The driver SHALL accept whole values from 0 to 100 in `charge_control_end_thresh
 - **THEN** the write fails and the limit is unchanged
 
 ### Requirement: DRV-004 No redundant writes
-The driver SHALL send no firmware write when the requested level is already in effect.
+The driver SHALL send no firmware write when the requested level is below 100 and the firmware already reports it. A request for 100 SHALL always be written, because a reported 100 does not prove that no limit is in effect.
 
 #### Scenario: Same level
 - **WHEN** the limit is 60 and root writes 60
 - **THEN** the write succeeds and no firmware write is sent
+
+#### Scenario: 100 is reported and requested
+- **WHEN** the firmware reports 100 and root writes 100
+- **THEN** code 0 is sent once and the result is read back
 
 ### Requirement: DRV-005 Verified changes
 The driver SHALL report success only after reading the requested level back. It SHALL retry a failed change once and then return an error. If the current limit cannot be read, it MUST NOT write.

@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Read-only MIFS firmware driver for the Xiaomi Book Pro 14 (TM2424).
+ * MIFS firmware driver for the Xiaomi Book Pro 14 (TM2424).
  *
- * Reports the charge limit through the battery and raw diagnostic values
- * through debugfs. It cannot change any firmware setting.
+ * Reports and sets the charge limit through the battery, and reports raw
+ * diagnostic values through debugfs. It changes no other firmware setting.
  */
 #include <linux/cleanup.h>
 #include <linux/debugfs.h>
+#include <linux/delay.h>
 #include <linux/dmi.h>
+#include <linux/lockdep.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/power_supply.h>
@@ -22,6 +24,7 @@
 #define MIFS_CONTROL_GUID	"B60BFB48-3E5B-49E4-A0E9-8CFFE1B3434B"
 #define MIFS_INSTANCE		0
 #define MIFS_METHOD		1
+#define MIFS_RESET_DELAY_MS	80
 
 struct twing_mifs {
 	struct wmi_device *wdev;
@@ -29,29 +32,126 @@ struct twing_mifs {
 	struct acpi_battery_hook hook;
 };
 
-/* The only function that calls the firmware. Returns the value or an error. */
-static int twing_mifs_read(struct twing_mifs *mifs, enum mifs_read read)
+/*
+ * The only function that calls the firmware. On success the caller frees
+ * out->data and checks out->length.
+ */
+static int twing_mifs_call(struct twing_mifs *mifs, u8 request[MIFS_BUFFER_SIZE],
+			   struct wmi_buffer *out)
 {
-	u8 request[MIFS_BUFFER_SIZE] __aligned(8);
 	const struct wmi_buffer in = {
-		.length = sizeof(request),
+		.length = MIFS_BUFFER_SIZE,
 		.data = request,
 	};
+
+	lockdep_assert_held(&mifs->lock);
+
+	return wmidev_invoke_method(mifs->wdev, MIFS_INSTANCE, MIFS_METHOD, &in, out, 0);
+}
+
+/* Returns the value or an error. */
+static int twing_mifs_read_locked(struct twing_mifs *mifs, enum mifs_read read)
+{
+	u8 request[MIFS_BUFFER_SIZE] __aligned(8);
 	struct wmi_buffer out;
 	int ret;
 
 	mifs_build_request(read, request);
 
-	scoped_guard(mutex, &mifs->lock) {
-		/* mifs_parse_reply() checks the length. */
-		ret = wmidev_invoke_method(mifs->wdev, MIFS_INSTANCE, MIFS_METHOD,
-					   &in, &out, 0);
-	}
+	ret = twing_mifs_call(mifs, request, &out);
 	if (ret)
 		return ret;
 
 	ret = mifs_parse_reply(read, out.data, out.length);
 	kfree(out.data);
+
+	return ret;
+}
+
+static int twing_mifs_read(struct twing_mifs *mifs, enum mifs_read read)
+{
+	guard(mutex)(&mifs->lock);
+
+	return twing_mifs_read_locked(mifs, read);
+}
+
+/* Charge limit */
+
+static int twing_mifs_write_limit(struct twing_mifs *mifs, int level)
+{
+	u8 request[MIFS_BUFFER_SIZE] __aligned(8);
+	struct wmi_buffer out;
+	int ret;
+
+	ret = mifs_build_limit_request(level, request);
+	if (ret)
+		return ret;
+
+	ret = twing_mifs_call(mifs, request, &out);
+	if (ret)
+		return ret;
+
+	ret = mifs_check_limit_reply(out.data, out.length);
+	if (ret)
+		dev_warn(&mifs->wdev->dev, "limit %d%% rejected, reply %*ph\n", level,
+			 (int)min_t(size_t, out.length, 8), out.data);
+	kfree(out.data);
+
+	return ret;
+}
+
+/* One attempt. A failure can leave the limit at 100%. */
+static int twing_mifs_change_limit(struct twing_mifs *mifs, int level)
+{
+	int ret;
+
+	/* The firmware needs a reset to 100% before it takes another level. */
+	ret = twing_mifs_write_limit(mifs, 100);
+	if (ret)
+		return ret;
+
+	if (level != 100) {
+		msleep(MIFS_RESET_DELAY_MS);
+		ret = twing_mifs_write_limit(mifs, level);
+		if (ret)
+			return ret;
+	}
+
+	ret = twing_mifs_read_locked(mifs, MIFS_READ_CHARGE_LIMIT);
+	if (ret < 0)
+		return ret;
+
+	return mifs_limit_percent(ret) == level ? 0 : -EIO;
+}
+
+static int twing_mifs_set_limit(struct twing_mifs *mifs, int percent)
+{
+	int level = mifs_round_limit(percent);
+	int ret;
+
+	if (level < 0)
+		return level;
+
+	/* Held throughout, so that readers never see the intermediate 100%. */
+	guard(mutex)(&mifs->lock);
+
+	ret = twing_mifs_read_locked(mifs, MIFS_READ_CHARGE_LIMIT);
+	if (ret < 0)
+		return ret;
+
+	/*
+	 * The firmware may report 100% while it still enforces a lower limit,
+	 * so a request for 100% is never redundant.
+	 */
+	if (level != 100 && mifs_limit_percent(ret) == level)
+		return 0;
+
+	ret = twing_mifs_change_limit(mifs, level);
+	if (ret)
+		ret = twing_mifs_change_limit(mifs, level);
+	if (ret)
+		dev_warn(&mifs->wdev->dev, "cannot set the charge limit to %d%%: %d\n",
+			 level, ret);
 
 	return ret;
 }
@@ -85,6 +185,24 @@ static int twing_mifs_get_property(struct power_supply *psy,
 	return 0;
 }
 
+static int twing_mifs_set_property(struct power_supply *psy,
+				   const struct power_supply_ext *ext, void *data,
+				   enum power_supply_property psp,
+				   const union power_supply_propval *val)
+{
+	if (psp != POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD)
+		return -EINVAL;
+
+	return twing_mifs_set_limit(data, val->intval);
+}
+
+static int twing_mifs_property_is_writeable(struct power_supply *psy,
+					    const struct power_supply_ext *ext,
+					    void *data, enum power_supply_property psp)
+{
+	return psp == POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD;
+}
+
 static const enum power_supply_property twing_mifs_properties[] = {
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD,
 };
@@ -94,6 +212,8 @@ static const struct power_supply_ext twing_mifs_ext = {
 	.properties = twing_mifs_properties,
 	.num_properties = ARRAY_SIZE(twing_mifs_properties),
 	.get_property = twing_mifs_get_property,
+	.set_property = twing_mifs_set_property,
+	.property_is_writeable = twing_mifs_property_is_writeable,
 };
 
 static int twing_mifs_add_battery(struct power_supply *battery,
@@ -235,5 +355,5 @@ static void __exit twing_mifs_exit(void)
 module_exit(twing_mifs_exit);
 
 MODULE_AUTHOR("Twing contributors");
-MODULE_DESCRIPTION("Read-only MIFS firmware driver for the Xiaomi Book Pro 14");
+MODULE_DESCRIPTION("MIFS firmware driver for the Xiaomi Book Pro 14");
 MODULE_LICENSE("GPL");
