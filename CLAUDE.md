@@ -1,4 +1,4 @@
-# Tweakwing
+# Twing
 
 Native laptop control center for Linux, built with Rust and GPUI.
 Goal: match XiControl's feature set on Linux, using our own kernel driver.
@@ -18,7 +18,7 @@ Reference environment: Fedora 45, niri, Dux Shell (DMS), Xiaomi Book Pro 14 (TM2
 - Talk to the maintainer in Russian. Everything in the repository is in English.
 - Reference requirement IDs (`BAT-001`) in tests and task lists.
 - v0.1 must not read or write real hardware interfaces.
-- Only `kernel/tweakwing-mifs` talks to firmware, and only with allowlisted commands. Userspace never uses `/dev/xiaomi_mifs`, raw WMI/ACPI calls or EC registers.
+- Only `kernel/twing-mifs` talks to firmware, and only with allowlisted commands. Userspace never uses `/dev/xiaomi_mifs`, raw WMI/ACPI calls or EC registers.
 - Never load, unload or replace kernel modules, or write hardware settings, without the maintainer's approval in that session.
 - XiControl and xicontrol-linux are GPL-3.0: never copy their code into the kernel module. Userspace ports need attribution (ADR-0004).
 - Check GPUI APIs against the pinned version (0.3.0), not `main`. Its examples ship in the crate source.

@@ -15,8 +15,8 @@ Prove the toolchain first, then build core behaviour test-first, then the UI on 
 ## Layout
 
 ```
-crates/tweakwing-core/src/  battery.rs capability.rs message.rs policy.rs sim.rs
-crates/tweakwing/src/       main.rs app.rs store.rs theme.rs components/ views/
+crates/twing-core/src/  battery.rs capability.rs message.rs policy.rs sim.rs
+crates/twing/src/       main.rs app.rs store.rs theme.rs components/ views/
 ```
 
 ## Dependencies

@@ -1,5 +1,5 @@
 use gpui::{Context, Entity, IntoElement, Render, Subscription, Window, div, prelude::*, px};
-use tweakwing_core::Feature;
+use twing_core::Feature;
 
 use crate::{
     components::{MetricValue, ProgressBar, Section, SettingRow},

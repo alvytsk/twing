@@ -1,6 +1,6 @@
 [package]
-name = "tweakwing-core"
-description = "Domain types, charge policy and simulated hardware for Tweakwing"
+name = "twing-core"
+description = "Domain types, charge policy and simulated hardware for Twing"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

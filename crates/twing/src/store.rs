@@ -5,7 +5,7 @@ use futures::{
     channel::mpsc::{self, UnboundedReceiver, UnboundedSender},
 };
 use gpui::{AppContext, Context, Task};
-use tweakwing_core::{
+use twing_core::{
     BackendEvent, Command, OpError, OperationId, PolicyState, SimCommand, SimStatus, Simulator,
     Snapshot,
 };
@@ -170,7 +170,7 @@ mod tests {
     use std::{cell::Cell, rc::Rc, time::Duration};
 
     use gpui::{Entity, TestAppContext};
-    use tweakwing_core::{ChargeLevel, ChargeStatus, Speed};
+    use twing_core::{ChargeLevel, ChargeStatus, Speed};
 
     use super::*;
 

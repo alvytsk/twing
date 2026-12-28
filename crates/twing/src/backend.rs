@@ -9,7 +9,7 @@ use futures::{
     select_biased,
 };
 use gpui::BackgroundExecutor;
-use tweakwing_core::{BackendEvent, Command, OperationId, SimCommand, SimStatus, Simulator};
+use twing_core::{BackendEvent, Command, OperationId, SimCommand, SimStatus, Simulator};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Request {

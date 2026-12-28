@@ -1,5 +1,5 @@
 [package]
-name = "tweakwing"
+name = "twing"
 description = "Native laptop control center for Linux"
 version.workspace = true
 edition.workspace = true
@@ -8,7 +8,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-tweakwing-core.workspace = true
+twing-core.workspace = true
 futures.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true

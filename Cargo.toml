@@ -1,16 +1,16 @@
 [workspace]
 resolver = "3"
-members = ["crates/tweakwing", "crates/tweakwing-core"]
+members = ["crates/twing", "crates/twing-core"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/alvytsk/tweakwing"
+repository = "https://github.com/alvytsk/twing"
 publish = false
 
 [workspace.dependencies]
-tweakwing-core = { path = "crates/tweakwing-core" }
+twing-core = { path = "crates/twing-core" }
 # GPUI is pre-1.0: all GPUI crates are pinned and upgraded together (ADR-0001).
 gpui = { version = "=0.3.0", default-features = false }
 gpui_renderer_wgpu = { version = "=0.3.0", default-features = false }

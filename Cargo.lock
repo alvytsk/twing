@@ -5445,7 +5445,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "tweakwing"
+name = "twing"
 version = "0.1.0"
 dependencies = [
  "futures",
@@ -5454,11 +5454,11 @@ dependencies = [
  "gpui_renderer_wgpu",
  "tracing",
  "tracing-subscriber",
- "tweakwing-core",
+ "twing-core",
 ]
 
 [[package]]
-name = "tweakwing-core"
+name = "twing-core"
 version = "0.1.0"
 dependencies = [
  "proptest",

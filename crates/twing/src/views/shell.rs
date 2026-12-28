@@ -2,7 +2,7 @@ use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, Render, Role,
     Subscription, Window, actions, div, prelude::*, px,
 };
-use tweakwing_core::Simulator;
+use twing_core::Simulator;
 
 use super::{battery::Battery, overview::Overview, simulator::SimulatorPanel};
 use crate::{
@@ -12,7 +12,7 @@ use crate::{
 };
 
 actions!(
-    tweakwing,
+    twing,
     [
         ShowOverview,
         ShowBattery,

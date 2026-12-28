@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, Context, Entity, IntoElement, Render, Subscription, Window, div, prelude::*, px,
 };
-use tweakwing_core::{Command, Evidence, Feature, PolicyState};
+use twing_core::{Command, Evidence, Feature, PolicyState};
 
 use crate::{
     components::{

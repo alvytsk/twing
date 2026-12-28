@@ -2,7 +2,7 @@
 
 Status: Accepted 2026-12-27
 
-**Context.** Tweakwing reimplements the feature set of XiControl (GPL-3.0). Some parts, such as the touchpad protocol, are easiest to port from it or from xicontrol-linux (GPL-3.0).
+**Context.** Twing reimplements the feature set of XiControl (GPL-3.0). Some parts, such as the touchpad protocol, are easiest to port from it or from xicontrol-linux (GPL-3.0).
 
 **Decision.** Userspace is GPL-3.0-or-later. The kernel module is GPL-2.0-only.
 

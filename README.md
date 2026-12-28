@@ -1,4 +1,4 @@
-# Tweakwing
+# Twing
 
 A native laptop control center for Linux, built with Rust and [GPUI](https://www.gpui.rs/).
 
@@ -13,7 +13,7 @@ Tested with Rust 1.101. On Fedora:
 ```sh
 sudo dnf install gcc pkgconf-pkg-config fontconfig-devel wayland-devel \
   libxkbcommon-devel libxcb-devel vulkan-loader
-cargo run --release -p tweakwing
+cargo run --release -p twing
 ```
 
 ## Keys

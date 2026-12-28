@@ -4,7 +4,7 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 ## 1. Protocol
 
-- [x] 1.1 Create `kernel/tweakwing-mifs/` with a Makefile, license headers and a host test target; verify `make test` runs an empty test program
+- [x] 1.1 Create `kernel/twing-mifs/` with a Makefile, license headers and a host test target; verify `make test` runs an empty test program
 - [x] 1.2 Write failing tests for the three requests, then implement them; verify tests check all 32 bytes and that no request contains `0xFB` (DRV-002)
 - [x] 1.3 Write failing tests for reply checks, then implement them; verify valid, `0xE0`, wrong echo, short and all-zero replies (DRV-001, DRV-016)
 - [x] 1.4 Write failing tests for limit codes, then implement the mapping; verify all 256 codes, with only the six known codes giving a percentage (DRV-012, DRV-013)
@@ -23,7 +23,7 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 - [x] 4.1 Run `sparse` and `checkpatch`; verify there are no unexplained findings
 - [x] 4.2 Review the full module for locking, lifetimes, error paths and licensing; verify `0xFB` and `platform_profile` do not appear in the module source (DRV-002, DRV-015)
-- [x] 4.3 Write `kernel/tweakwing-mifs/README.md` with build, session and rollback steps; verify the maintainer has read the rollback before the first load
+- [x] 4.3 Write `kernel/twing-mifs/README.md` with build, session and rollback steps; verify the maintainer has read the rollback before the first load
 - [x] 4.4 Load the module in a VM with kernel debug options, where possible; verify it does not attach and logs no warnings, or record why this was skipped (DRV-001)
 
 ## 5. Hardware session

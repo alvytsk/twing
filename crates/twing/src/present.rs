@@ -1,6 +1,6 @@
 //! Turns domain state into display text. Pure functions, computed during render.
 
-use tweakwing_core::{
+use twing_core::{
     Availability, Battery, Capability, ChargeLevel, ChargeStatus, Command, Feature, PolicyState,
     PowerSource, Snapshot, TopUpPhase,
 };
@@ -120,7 +120,7 @@ pub fn level_index(snapshot: &Snapshot, level: ChargeLevel) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tweakwing_core::Simulator;
+    use twing_core::Simulator;
 
     #[test]
     fn ui_009_missing_values_are_not_zero() {
