@@ -45,6 +45,16 @@ Threshold behaviour in the proposed patch:
 - Powercap long-term and short-term limits exist and root can write them. Their effect is unverified.
 - No IIO light sensor is visible.
 
+## Read-only driver sessions (Observed)
+
+First session, 2026-12-27, `tweakwing-mifs` on kernel 7.3.11, `xiaomi-charge-limit.service` disabled:
+
+- The protocol in `specs/002-mifs-driver` is confirmed for reads: Auto is mode `0x09`, a 70% limit is code 5. Both match what `xiaomi_mifs` reported before and after.
+- Adapter watts are 0 on battery and 30 with the connected USB PD charger. `xiaomi_mifs` also reports 30.
+- Connecting the charger while awake kept the limit (code 5) and the mode, read about 5 s after the kernel reported AC. Longer delays, unplugging and suspend are not yet observed.
+- No firmware call from this driver was counted in 30 s idle on battery, so no caching is needed on this evidence. The count did not cover a battery event.
+- Eleven loads and unloads left the limit, the mode and the profile handlers unchanged, with no kernel warnings.
+
 ## XiControl findings for TM2424 (Third-party)
 
 - Charge levels are 40, 50, 60, 70, 80 and 100%. It reports no 90% level, which contradicts the kernel patch.
