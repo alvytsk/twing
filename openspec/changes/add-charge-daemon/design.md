@@ -89,6 +89,16 @@ One Polkit action, `io.github.alvytsk.twing.manage-charging`: allowed for the ac
 
 Runs as root because the attribute is writable by root only, but without capabilities, with a read-only file system except its state directory, and with only Unix and netlink sockets. A private network is not possible with kernel events. Stopping the service leaves the limit in place.
 
+## Feasibility (task 1.1, 2026-12-29)
+
+A throwaway program with `zbus` 6.9 and `rustix` 1.1, without `unsafe`, Tokio or polling:
+
+- A thread blocked on the netlink socket receives kernel power events. Checked in the VM with the driver and a requested battery event, which carried `POWER_SUPPLY_CHARGE_CONTROL_END_THRESHOLD`.
+- `zbus` served a property and gave the caller's bus name.
+- Idle for 40 s on the laptop: no measurable CPU time and 4 context switches, including the measurement itself.
+
+Kernel events contain the battery's serial number, so the daemon must not log them (SEC-006).
+
 ## Testing
 
 - `twing-core`: unit and property tests for starting from a remembered state.

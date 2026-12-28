@@ -28,6 +28,15 @@ pub enum PolicyState {
     },
 }
 
+/// What must survive a restart. Save it whenever it changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Remembered {
+    /// The limit that applies outside full charge mode.
+    pub wanted: ChargeLevel,
+    /// Set while full charge mode is on.
+    pub top_up: Option<TopUpPhase>,
+}
+
 #[derive(Debug, Default, PartialEq, Eq)]
 #[must_use]
 pub struct Effects {
@@ -48,6 +57,7 @@ enum Mode {
 enum Purpose {
     SetLimit,
     StartTopUp,
+    ResumeTopUp,
     Restore,
 }
 
@@ -64,6 +74,9 @@ pub struct ChargePolicy {
     wanted: ChargeLevel,
     /// The limit the hardware last reported.
     current: ChargeLevel,
+    /// Whether `current` is the result of our own write. The firmware may
+    /// report 100% while it still enforces a lower limit.
+    confirmed: bool,
     on_ac: bool,
     supported: Vec<ChargeLevel>,
     mode: Mode,
@@ -71,14 +84,47 @@ pub struct ChargePolicy {
 }
 
 impl ChargePolicy {
+    /// Adopts the reported limit as the wanted one, without writing.
     pub fn new(current: ChargeLevel, supported: Vec<ChargeLevel>, on_ac: bool) -> Self {
         Self {
             wanted: current,
             current,
+            confirmed: false,
             on_ac,
             supported,
             mode: Mode::Limited,
             in_flight: None,
+        }
+    }
+
+    /// Continues after a restart. Always writes, whatever the firmware reports.
+    pub fn resume(
+        remembered: Remembered,
+        reported: ChargeLevel,
+        supported: Vec<ChargeLevel>,
+        on_ac: bool,
+    ) -> (Self, Effects) {
+        let mut policy = Self::new(reported, supported, on_ac);
+        policy.wanted = remembered.wanted;
+        let effects = match remembered.top_up {
+            Some(phase)
+                if !remembered.wanted.is_full() && (on_ac || phase == TopUpPhase::WaitingForAc) =>
+            {
+                policy.mode = Mode::TopUp(phase);
+                policy.write(ChargeLevel::FULL, Purpose::ResumeTopUp, None)
+            }
+            _ => policy.restore(None),
+        };
+        (policy, effects)
+    }
+
+    pub fn remembered(&self) -> Remembered {
+        Remembered {
+            wanted: self.wanted,
+            top_up: match self.mode {
+                Mode::TopUp(phase) => Some(phase),
+                _ => None,
+            },
         }
     }
 
@@ -115,7 +161,7 @@ impl ChargePolicy {
             Command::SetLimit(level) if !self.supported.contains(&level) => {
                 finished(id, Err(OpError::InvalidValue(level)))
             }
-            Command::SetLimit(level) if level == self.current => {
+            Command::SetLimit(level) if self.in_effect(level) => {
                 self.wanted = level;
                 self.mode = Mode::Limited;
                 finished(id, Ok(()))
@@ -124,7 +170,7 @@ impl ChargePolicy {
             Command::StartTopUp => match self.mode {
                 Mode::TopUp(_) => finished(id, Ok(())),
                 _ if self.wanted.is_full() => finished(id, Err(OpError::NotApplicable)),
-                _ if self.current.is_full() => {
+                _ if self.in_effect(ChargeLevel::FULL) => {
                     self.enter_top_up();
                     finished(id, Ok(()))
                 }
@@ -154,6 +200,7 @@ impl ChargePolicy {
             return Effects::default();
         }
         self.current = level;
+        self.confirmed = false;
         self.adopt_if_deliberate(level);
         self.reconcile()
     }
@@ -167,6 +214,7 @@ impl ChargePolicy {
         let result = match outcome {
             Ok(actual) => {
                 self.current = actual;
+                self.confirmed = true;
                 if actual == write.target {
                     Ok(())
                 } else {
@@ -182,6 +230,12 @@ impl ChargePolicy {
                 self.wanted = write.target;
                 self.mode = Mode::Limited;
             }
+            (Ok(()), Purpose::ResumeTopUp) => {
+                if self.on_ac {
+                    self.mode = Mode::TopUp(TopUpPhase::Active);
+                }
+            }
+            (Err(_), Purpose::ResumeTopUp) => self.mode = Mode::Limited,
             (Err(error), Purpose::Restore) => self.mode = Mode::RestoreFailed(error.clone()),
             (Err(OpError::VerifyMismatch { actual }), _) => self.adopt_if_deliberate(*actual),
             (Err(_), _) => {}
@@ -190,6 +244,10 @@ impl ChargePolicy {
         let mut effects = self.reconcile();
         effects.finished = write.operation.map(|id| (id, result));
         effects
+    }
+
+    fn in_effect(&self, level: ChargeLevel) -> bool {
+        level == self.current && (self.confirmed || !level.is_full())
     }
 
     /// Firmware resets the limit to 100% by itself, so only lower levels are
@@ -443,6 +501,126 @@ mod tests {
         assert_eq!(effects.write, Some(level(80)));
     }
 
+    fn remembered(wanted: u8, top_up: Option<TopUpPhase>) -> Remembered {
+        Remembered {
+            wanted: level(wanted),
+            top_up,
+        }
+    }
+
+    fn resume(saved: Remembered, reported: u8, on_ac: bool) -> (ChargePolicy, Effects) {
+        ChargePolicy::resume(saved, level(reported), levels(), on_ac)
+    }
+
+    #[test]
+    fn dmn_001_remembered_limit_is_always_applied() {
+        for (wanted, reported) in [(60, 60), (60, 100), (60, 80), (100, 100)] {
+            let (mut policy, effects) = resume(remembered(wanted, None), reported, true);
+            assert_eq!(effects.write, Some(level(wanted)));
+            let _ = confirm(&mut policy, &effects);
+            assert_eq!(policy.state(), PolicyState::Limited);
+            assert_eq!(policy.current(), level(wanted));
+        }
+    }
+
+    #[test]
+    fn dmn_001_reported_100_is_not_trusted() {
+        let mut policy = policy(100, true);
+        let effects = policy.command(OP, Command::SetLimit(ChargeLevel::FULL));
+        assert_eq!(effects.write, Some(ChargeLevel::FULL));
+        let _ = confirm(&mut policy, &effects);
+        let effects = policy.command(OP, Command::SetLimit(ChargeLevel::FULL));
+        assert_eq!(
+            effects,
+            finished(OP, Ok(())),
+            "BAT-004 applies once confirmed"
+        );
+    }
+
+    #[test]
+    fn dmn_001_failed_start_can_be_retried_or_topped_up() {
+        let (mut policy, _) = resume(remembered(60, None), 100, true);
+        let _ = policy.write_finished(Err(OpError::WriteFailed));
+        assert!(matches!(policy.state(), PolicyState::RestoreFailed { .. }));
+        let effects = policy.command(OP, Command::StartTopUp);
+        assert_eq!(
+            effects.write,
+            Some(ChargeLevel::FULL),
+            "100 is only reported"
+        );
+    }
+
+    #[test]
+    fn dmn_002_first_start_adopts_without_writing() {
+        let policy = policy(70, true);
+        assert_eq!(policy.state(), PolicyState::Limited);
+        assert_eq!(policy.remembered(), remembered(70, None));
+    }
+
+    #[test]
+    fn dmn_003_active_top_up_continues_on_ac() {
+        let (mut policy, effects) = resume(remembered(60, Some(TopUpPhase::Active)), 100, true);
+        assert_eq!(effects.write, Some(ChargeLevel::FULL));
+        assert_eq!(confirm(&mut policy, &effects), Effects::default());
+        assert_eq!(
+            policy.remembered(),
+            remembered(60, Some(TopUpPhase::Active))
+        );
+        assert_eq!(policy.power_source_changed(false).write, Some(level(60)));
+    }
+
+    #[test]
+    fn dmn_003_active_top_up_ends_on_battery() {
+        let (mut policy, effects) = resume(remembered(60, Some(TopUpPhase::Active)), 100, false);
+        assert_eq!(effects.write, Some(level(60)));
+        let _ = confirm(&mut policy, &effects);
+        assert_eq!(policy.remembered(), remembered(60, None));
+    }
+
+    #[test]
+    fn dmn_003_unplugging_during_start_ends_top_up() {
+        let (mut policy, _) = resume(remembered(60, Some(TopUpPhase::Active)), 100, true);
+        assert_eq!(policy.power_source_changed(false), Effects::default());
+        let effects = policy.write_finished(Ok(ChargeLevel::FULL));
+        assert_eq!(effects.write, Some(level(60)));
+    }
+
+    #[test]
+    fn dmn_003_waiting_top_up_keeps_waiting() {
+        let saved = remembered(60, Some(TopUpPhase::WaitingForAc));
+        let (mut policy, effects) = resume(saved, 100, false);
+        assert_eq!(confirm(&mut policy, &effects), Effects::default());
+        assert_eq!(policy.remembered(), saved);
+        assert_eq!(policy.power_source_changed(true), Effects::default());
+        assert_eq!(
+            policy.remembered(),
+            remembered(60, Some(TopUpPhase::Active))
+        );
+    }
+
+    #[test]
+    fn dmn_003_top_up_that_cannot_continue_restores_the_limit() {
+        for outcome in [Err(OpError::WriteFailed), Ok(level(80))] {
+            let (mut policy, _) = resume(remembered(60, Some(TopUpPhase::Active)), 100, true);
+            let effects = policy.write_finished(outcome);
+            assert_eq!(effects.write, Some(level(60)));
+        }
+    }
+
+    #[test]
+    fn dmn_003_top_up_without_a_limit_is_ignored() {
+        let (mut policy, effects) = resume(remembered(100, Some(TopUpPhase::Active)), 100, true);
+        let _ = confirm(&mut policy, &effects);
+        assert_eq!(policy.state(), PolicyState::Limited);
+    }
+
+    #[test]
+    fn dmn_004_restore_is_remembered_before_it_is_confirmed() {
+        let mut policy = topped_up(true);
+        let _ = policy.power_source_changed(false);
+        assert_eq!(policy.remembered(), remembered(80, None));
+    }
+
     #[derive(Clone, Debug)]
     enum Step {
         Command(Command),
@@ -450,6 +628,12 @@ mod tests {
         Observe(ChargeLevel),
         Succeed,
         Fail,
+        /// The host restarts. The firmware may report 100% while it still
+        /// enforces a lower limit, and the last save may be lost.
+        Restart {
+            reports_full: bool,
+            save_lost: bool,
+        },
     }
 
     fn step() -> impl Strategy<Value = Step> {
@@ -465,6 +649,10 @@ mod tests {
             any_level.prop_map(Step::Observe),
             Just(Step::Succeed),
             Just(Step::Fail),
+            any::<(bool, bool)>().prop_map(|(reports_full, save_lost)| Step::Restart {
+                reports_full,
+                save_lost,
+            }),
         ]
     }
 
@@ -474,25 +662,48 @@ mod tests {
         fn settles_in_a_consistent_state(steps in prop::collection::vec(step(), 0..40)) {
             let mut policy = policy(80, true);
             let mut pending: Option<ChargeLevel> = None;
+            // What the hardware does, whatever it reports.
+            let mut enforced = level(80);
+            let mut saves = [policy.remembered(); 2];
             for (index, step) in steps.into_iter().enumerate() {
                 let effects = match step {
                     Step::Command(command) => {
                         policy.command(OperationId(index as u64), command)
                     }
                     Step::Ac(on_ac) => policy.power_source_changed(on_ac),
-                    Step::Observe(level) => policy.limit_observed(level),
+                    // The host reads the limit only between writes.
+                    Step::Observe(_) if pending.is_some() => continue,
+                    Step::Observe(level) => {
+                        enforced = level;
+                        policy.limit_observed(level)
+                    }
                     Step::Succeed => match pending.take() {
-                        Some(target) => policy.write_finished(Ok(target)),
+                        Some(target) => {
+                            enforced = target;
+                            policy.write_finished(Ok(target))
+                        }
                         None => continue,
                     },
                     Step::Fail => match pending.take() {
                         Some(_) => policy.write_finished(Err(OpError::WriteFailed)),
                         None => continue,
                     },
+                    Step::Restart { reports_full, save_lost } => {
+                        pending = None;
+                        let reported = if reports_full { ChargeLevel::FULL } else { enforced };
+                        let saved = saves[usize::from(!save_lost)];
+                        let (resumed, effects) =
+                            ChargePolicy::resume(saved, reported, levels(), policy.on_ac);
+                        policy = resumed;
+                        effects
+                    }
                 };
                 if let Some(target) = effects.write {
                     prop_assert!(pending.is_none(), "two writes in flight");
                     pending = Some(target);
+                }
+                if policy.remembered() != saves[1] {
+                    saves = [saves[1], policy.remembered()];
                 }
             }
 
@@ -500,13 +711,18 @@ mod tests {
             while let Some(target) = pending.take() {
                 writes += 1;
                 prop_assert!(writes < 5, "does not settle");
+                enforced = target;
                 pending = policy.write_finished(Ok(target)).write;
             }
 
             match policy.state() {
-                PolicyState::Limited => prop_assert_eq!(policy.current, policy.wanted),
+                PolicyState::Limited => {
+                    prop_assert_eq!(policy.current, policy.wanted);
+                    prop_assert_eq!(enforced, policy.wanted);
+                }
                 PolicyState::TopUp { restore, phase } => {
                     prop_assert!(policy.current.is_full());
+                    prop_assert!(enforced.is_full());
                     prop_assert!(!restore.is_full());
                     prop_assert_eq!(phase == TopUpPhase::Active, policy.on_ac);
                 }

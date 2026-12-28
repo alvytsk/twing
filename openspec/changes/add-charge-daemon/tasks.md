@@ -4,13 +4,13 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 ## 1. Feasibility
 
-- [ ] 1.1 Receive kernel power events through `rustix` without `unsafe`, and serve a property with `zbus` without Tokio; verify an idle test program has no wakeups. Stop for a decision if either fails (DMN-011)
+- [x] 1.1 Receive kernel power events through `rustix` without `unsafe`, and serve a property with `zbus` without Tokio; verify an idle test program has no wakeups. Stop for a decision if either fails (DMN-011)
 
 ## 2. Policy
 
-- [ ] 2.1 Let the policy start from a remembered limit and mode; verify unit tests for each starting case (DMN-001 to DMN-004)
-- [ ] 2.2 Treat the reported limit as unconfirmed until the first write; verify that 100 is written when 100 is reported (DMN-001)
-- [ ] 2.3 Extend the property test with restarts at any point; verify the policy always settles at the limit it promises (DMN-003)
+- [x] 2.1 Let the policy start from a remembered limit and mode; verify unit tests for each starting case (DMN-001 to DMN-004)
+- [x] 2.2 Treat the reported limit as unconfirmed until the first write; verify that 100 is written when 100 is reported (DMN-001)
+- [x] 2.3 Extend the property test with restarts at any point; verify the policy always settles at the limit it promises (DMN-003)
 
 ## 3. Daemon
 
