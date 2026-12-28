@@ -55,6 +55,30 @@ First session, 2026-12-27, `twing-mifs` (then named `tweakwing-mifs`) on kernel 
 - No firmware call from this driver was counted in 30 s idle on battery, so no caching is needed on this evidence. The count did not cover a battery event.
 - Eleven loads and unloads left the limit, the mode and the profile handlers unchanged, with no kernel warnings.
 
+Second session, 2026-12-28, same kernel, service disabled, limit 60% (code 6), Auto mode (`0x09`), original 100 W charger unless noted. Each step was done once:
+
+| Step | Limit code and mode | Watts |
+|---|---|---|
+| Unplug, about 5 s and 60 s later | Unchanged | 0 |
+| Reconnect, about 5 s and 60 s later | Unchanged | 100 |
+| Suspend to idle on AC for 2 min; on resume and 60 s later | Unchanged | 100 |
+| Suspend to idle on battery for 2 min; on resume and 60 s later | Unchanged | 0 |
+
+- The loss of the limit reported by XiControl was not reproduced. Not covered: longer sleep, connecting or disconnecting the charger during sleep, and other limits.
+- Charging stopped at 60% on AC with the status `Not charging`, so code 6 takes effect.
+- Adapter watts match the rating of the 100 W charger. A charger rated 65 W reads 30, so the value is not always the rating. It may be the power negotiated for that port or cable (inference).
+- Both suspends succeeded, with no kernel warnings from the driver. After rollback the driver, service, limit and mode matched the initial state.
+
+Mode sessions, 2026-12-28, same setup. The mode was set with `xicontrol` on AC before the driver swap. Each was done once:
+
+| Mode on AC | About 5 s after unplugging | 60 s after unplugging |
+|---|---|---|
+| Quiet, `0x02` | Auto, `0x09` | Auto, `0x09` |
+| Turbo, `0x03` | Auto, `0x09` | Auto, `0x09` |
+
+- Only the read-only driver was bound, so the firmware most likely made this change itself (inference). The limit was unchanged.
+- Not covered: whether the mode returns on reconnect, selecting Quiet or Turbo while on battery, and Eco and Full speed.
+
 ## XiControl findings for TM2424 (Third-party)
 
 - Charge levels are 40, 50, 60, 70, 80 and 100%. It reports no 90% level, which contradicts the kernel patch.

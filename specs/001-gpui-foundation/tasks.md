@@ -21,11 +21,10 @@ Behaviour tasks start with failing tests. Each task ends with the checks in `CLA
 
 Dependencies: T03 → T05 → T06 → T07 → T10. T01 → T04, T08 → T09 → T10, T11, T12. T02 can run any time after T01.
 
-## Status, 2026-12-27
+## Status, 2026-12-28
 
 | Tasks | State |
 |---|---|
-| T01, T03 to T12 | Done |
-| T02 | Workflow written, never run; needs a push. Windows is untested |
+| T01 to T12 | Done. T02: CI passes on Linux and Windows |
 | T13 | Keyboard paths and minimum size covered by tests; scale 1.7 checked in off-screen renders. Open: manual use on niri, Orca |
-| T14 | Measurements, review and docs done. Open: spec status, after T02 and T13 |
+| T14 | Measurements, review and docs done. Open: spec status, after T13 |

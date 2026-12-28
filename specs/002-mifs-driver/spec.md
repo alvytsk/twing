@@ -1,6 +1,6 @@
 # 002: MIFS driver
 
-Status: Draft. The read-only half is planned and approved in `openspec/changes/add-mifs-driver-readonly`; writes follow in a later change.
+Status: Draft. The read-only half is done (`openspec/specs/mifs-driver`). Charge limit writes are approved in `openspec/changes/add-mifs-driver-writes`; modes follow in a later change.
 
 ## Problem
 
@@ -61,8 +61,8 @@ Sources: [XiControl protocol notes](https://github.com/Oksion/XiControl/blob/mai
 ## Hardware checks required
 
 1. **Code 4 is disputed.** XiControl measured 80%; the kernel patch and mibookpro14-powerlimit say 90%. Until charging is observed, 90% is not offered.
-2. Which modes persist on battery. Sources disagree about Quiet and Turbo.
-3. Whether the limit is lost on AC changes and suspend on Linux.
+2. Which modes persist on battery. Observed 2026-12-28: Quiet and Turbo set on AC fall back to Auto after unplugging. Open: Eco, Full speed, and selecting a mode while on battery.
+3. Whether the limit is lost on AC changes and suspend on Linux. Observed 2026-12-28: not lost on unplug, reconnect or 2 min of suspend. Open: longer sleep and AC changes during sleep.
 4. How tuned reacts when profiles differ between this driver and `SoC Power Slider`.
 
 ## Verification
