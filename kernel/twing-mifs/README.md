@@ -1,17 +1,25 @@
 # twing-mifs
 
-Read-only kernel driver for the MIFS firmware interface of the Xiaomi Book Pro 14 (TM2424). It sends three known firmware reads and contains no write command.
+Kernel driver for the MIFS firmware interface of the Xiaomi Book Pro 14 (TM2424). It sends three known firmware reads and one write, the charge limit.
 
 License: GPL-2.0-only ([ADR-0004](../../docs/adr/0004-licensing.md)). Do not copy code from XiControl, xicontrol-linux or `xiaomi_mifs`.
 
 | File | Access | Content |
 |---|---|---|
-| `/sys/class/power_supply/BAT0/charge_control_end_threshold` | all users, read-only | Limit in percent; "no data available" if unknown or unreadable |
+| `/sys/class/power_supply/BAT0/charge_control_end_threshold` | all users read, root writes | Limit in percent; "no data available" if unknown or unreadable |
 | `/sys/kernel/debug/twing-mifs/performance_mode` | root, read-only | Raw mode code |
 | `/sys/kernel/debug/twing-mifs/charge_limit_code` | root, read-only | Raw limit code |
 | `/sys/kernel/debug/twing-mifs/adapter_watts` | root, read-only | Watts; 0 means none or not USB PD |
 
 The debugfs files are temporary diagnostics, not a stable interface.
+
+## Charge limit
+
+The levels are 40, 50, 60, 70, 80 and 100%. Other values from 0 to 100 select the nearest level, and the lower one on a tie: 90 gives 80.
+
+Each change first resets the limit to 100% and is then read back. If it fails twice, the write returns an error and the limit **may stay at 100%**. Read the attribute to see the actual value.
+
+After a shutdown the firmware may report 100% while it still enforces a lower limit, according to XiControl. Writing 100 is therefore always sent.
 
 ## Build and check
 
@@ -23,6 +31,8 @@ make checkpatch
 ```
 
 checkpatch reports one known finding: the `uint8_t` typedef in `protocol.h`, which exists only for the host tests.
+
+`test/vm/run.sh ROOT` tests the driver in two VMs against fake firmware and takes under a minute. `ROOT` holds unpacked Fedora packages, listed in the script; nothing is installed or loaded on the host.
 
 ## Test session
 

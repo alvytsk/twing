@@ -1,0 +1,147 @@
+#!/bin/busybox sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Runs inside the VM as PID 1. Prints one line per check and a final result.
+# The kernel argument part=limits or part=lifecycle selects the checks.
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mount -t debugfs debug /sys/kernel/debug
+chmod 755 /sys/kernel/debug
+echo 'user:x:1000:1000::/:/bin/sh' > /etc/passwd
+
+limit=/sys/class/power_supply/BAT0/charge_control_end_threshold
+fake=/sys/kernel/debug/fake
+debug=/sys/kernel/debug/twing-mifs
+failed=0
+
+check() { # name, expected, actual
+	if [ "$2" = "$3" ]; then
+		echo "ok   $1"
+	else
+		echo "FAIL $1: expected '$2', got '$3'"
+		failed=$((failed + 1))
+	fi
+}
+set_fake() { echo "$2" > $fake/$1; }
+get_fake() { cat $fake/$1; }
+# Writes a value and prints "result limit writes".
+write() {
+	set_fake FLOG 0
+	if echo "$1" 2>/dev/null > $limit; then result=ok; else result=error; fi 2>/dev/null
+	echo "$result $(cat $limit 2>/dev/null || echo none) $(get_fake FLOG)"
+}
+
+insmod /wmi.ko
+insmod /fakectl.ko
+insmod /twing-mifs.ko
+check "loading reads 60" 60 "$(cat $limit)"
+check "loading writes nothing (DRV-009)" 0 "$(get_fake FLOG)"
+check "limit file mode (DRV-010)" 644 "$(stat -c %a $limit)"
+check "debugfs file modes (DRV-010)" "400 400 400" "$(echo $(stat -c %a $debug/*))"
+
+if grep -q part=limits /proc/cmdline; then
+
+# In the write log 1 is code 0 (100%), 2 is 80, 6 is 70, 7 is 60, 8 is 50, 9 is 40.
+check "same level is skipped (DRV-004)" "ok 60 0" "$(write 60)"
+check "rounded to the same level is skipped" "ok 60 0" "$(write 62)"
+check "70" "ok 70 16" "$(write 70)"
+gap=$((0x$(get_fake FGAP) / 10000))
+check "at least 80 ms after the reset, got $gap" yes "$([ $gap -ge 80 ] && echo yes)"
+check "80" "ok 80 12" "$(write 80)"
+check "50" "ok 50 18" "$(write 50)"
+check "40" "ok 40 19" "$(write 40)"
+check "60" "ok 60 17" "$(write 60)"
+check "90 rounds to 80 (DRV-003)" "ok 80 12" "$(write 90)"
+check "0 rounds to 40 (DRV-003)" "ok 40 19" "$(write 0)"
+check "100" "ok 100 1" "$(write 100)"
+check "100 is always written (DRV-004)" "ok 100 1" "$(write 100)"
+write 60 > /dev/null
+check "101 is rejected (DRV-003)" "error 60 0" "$(write 101)"
+check "-1 is rejected (DRV-003)" "error 60 0" "$(write -1)"
+check "text is rejected (DRV-003)" "error 60 0" "$(write abc)"
+
+set_fake FREJ 1
+check "one rejected write is retried (DRV-005)" "ok 70 1616" "$(write 70)"
+set_fake FREJ 2
+check "two rejected writes fail (DRV-005)" "error 100 1717" "$(write 60)"
+set_fake FIGN 1
+check "one ignored write is retried (DRV-005)" "ok 60 1717" "$(write 60)"
+set_fake FIGN 2
+check "two ignored writes fail (DRV-005)" "error 100 1616" "$(write 70)"
+write 60 > /dev/null
+set_fake FRST 1
+check "a rejected reset is retried (DRV-005)" "ok 70 116" "$(write 70)"
+set_fake FRST 2
+check "two rejected resets keep the limit (DRV-005)" "error 70 11" "$(write 60)"
+set_fake FRDF 1
+check "no write if the limit is unreadable (DRV-005)" "error 70 0" "$(write 60)"
+
+set_fake FLIM 4
+check "code 4 has no percentage (DRV-013)" none "$(cat $limit 2>/dev/null || echo none)"
+check "code 4 can be left" "ok 80 12" "$(write 80)"
+
+write 60 > /dev/null
+check "a user cannot write (DRV-010)" "denied 60" \
+	"$(su user -c "echo 70 > $limit" 2>/dev/null && echo written || echo denied) $(cat $limit)"
+check "a user cannot read diagnostics (DRV-010)" denied \
+	"$(su user -c "cat $debug/charge_limit_code" 2>/dev/null && echo read || echo denied)"
+check "root cannot write diagnostics (DRV-010)" denied \
+	"$(echo 1 2>/dev/null > $debug/charge_limit_code && echo written || echo denied)"
+
+expected_warnings=3
+else
+
+# DRV-005, DRV-008: readers never see the intermediate 100.
+for reader in 1 2 3 4; do
+	while [ ! -e /stop ]; do cat $limit; done > /seen.$reader 2>&1 &
+done
+writers=
+for pair in "60 70" "70 60"; do
+	(for i in 1 2 3 4 5; do
+		for value in $pair; do echo $value > $limit || echo error; sleep 0.1; done
+	done) > "/writer.${pair% *}" 2>&1 &
+	writers="$writers $!"
+done
+wait $writers
+touch /stop
+wait
+check "concurrent readers see only 60 and 70" "60 70" "$(echo $(cat /seen.* | sort -u))"
+check "concurrent writers all succeed" "" "$(cat /writer.*)"
+echo "     $(cat /seen.* | wc -l) reads during 20 writes"
+
+write 70 > /dev/null
+i=0
+while [ $i -lt 10 ]; do
+	rmmod twing-mifs && insmod /twing-mifs.ko || failed=$((failed + 1))
+	i=$((i + 1))
+done
+check "ten reloads keep the limit (DRV-009)" "70 6" "$(cat $limit) $(($(get_fake FLIM) + 1))"
+
+echo devices > /sys/power/pm_test
+echo freeze > /sys/power/state
+check "suspend test succeeds (DRV-008)" "0 70" "$? $(cat $limit)"
+
+expected_warnings=0
+fi
+
+kept=$(get_fake FLIM)
+rmmod twing-mifs
+check "unload removes the attribute (DRV-009)" "no no" \
+	"$([ -e $limit ] && echo yes || echo no) $([ -e $debug ] && echo yes || echo no)"
+check "unload keeps the limit (DRV-009)" "$kept" "$(get_fake FLIM)"
+check "only known commands were sent (DRV-002)" 0 "$(get_fake FBAD)"
+
+echo scan > /sys/kernel/debug/kmemleak
+sleep 6
+echo scan > /sys/kernel/debug/kmemleak
+check "no leaks in the driver" 0 "$(grep -c twing /sys/kernel/debug/kmemleak)"
+check "driver warnings: only the $expected_warnings expected failures" $expected_warnings \
+	"$(dmesg | grep -c 'cannot set the charge limit')"
+check "no kernel reports" "" \
+	"$(dmesg | grep -E ' BUG:| WARNING:|KASAN|possible recursive|circular locking|Call Trace|suspicious RCU' | head -5)"
+
+echo "     finished after $(cut -d" " -f1 /proc/uptime) s"
+[ $failed = 0 ] && echo "RESULT passed" || echo "RESULT $failed failed"
+poweroff -f

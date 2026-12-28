@@ -5,7 +5,7 @@ Reference: [XiControl](https://github.com/Oksion/XiControl) at `db8168b` (2026-1
 | Feature | Linux path | Version |
 |---|---|---|
 | Charge limit 40 to 80% and 100% | Our driver | v0.2 |
-| Reapply the limit after sleep and AC changes | Our driver, with the daemon as a check | v0.2 |
+| Reapply a lost limit | Daemon | v0.2 |
 | Travel charge | Daemon policy | v0.2 |
 | Modes: Eco, Quiet, Auto, Turbo, Full speed | Our driver, `platform_profile` | v0.2 |
 | Charger wattage and weak charger warning | Our driver, read-only | v0.2 |

@@ -1,6 +1,6 @@
 # 002: MIFS driver
 
-Status: Draft. The read-only half is planned and approved in `openspec/changes/add-mifs-driver-readonly`; writes follow in a later change.
+Status: Draft. The read-only half is done (`openspec/specs/mifs-driver`). Charge limit writes are approved in `openspec/changes/add-mifs-driver-writes`; modes follow in a later change.
 
 ## Problem
 
@@ -41,9 +41,9 @@ Sources: [XiControl protocol notes](https://github.com/Oksion/XiControl/blob/mai
 - **DRV-001** Probe succeeds only for vendor `XIAOMI`, board `TM2424`, after a successful read of function `0x08`.
 - **DRV-002** Only the functions and arguments listed above can be sent. No interface accepts raw buffers.
 - **DRV-003** `charge_control_end_threshold` accepts 0 to 100, rounds to a supported level, and reads back the effective level.
-- **DRV-004** Setting the level already in effect sends no write.
+- **DRV-004** Setting a level below 100% that is already reported sends no write. 100% is always written.
 - **DRV-005** A change writes code 0, waits 80 ms, writes the target and verifies it. On failure it retries once, then returns an error.
-- **DRV-006** The driver reapplies the requested limit before suspend, after resume and after AC changes.
+- **DRV-006** The requested limit is reapplied if it is lost. This belongs to the daemon (BAT-014), not the driver; see `add-mifs-driver-writes`.
 - **DRV-007** Profile changes are verified by readback after the firmware settles. A mode reverted by firmware returns an error.
 - **DRV-008** Firmware calls are serialized. Suspend never fails because of this driver.
 - **DRV-009** Module load changes no setting. Unload leaves the current limit in place.
@@ -61,8 +61,8 @@ Sources: [XiControl protocol notes](https://github.com/Oksion/XiControl/blob/mai
 ## Hardware checks required
 
 1. **Code 4 is disputed.** XiControl measured 80%; the kernel patch and mibookpro14-powerlimit say 90%. Until charging is observed, 90% is not offered.
-2. Which modes persist on battery. Sources disagree about Quiet and Turbo.
-3. Whether the limit is lost on AC changes and suspend on Linux.
+2. Which modes persist on battery. Observed 2026-12-28: Quiet and Turbo set on AC fall back to Auto after unplugging. Open: Eco, Full speed, and selecting a mode while on battery.
+3. Whether the limit is lost on AC changes and suspend on Linux. Observed 2026-12-28: not lost on unplug, reconnect, AC changes during sleep or 1 h 44 min of sleep on AC. Open: shutdown and hibernation.
 4. How tuned reacts when profiles differ between this driver and `SoC Power Slider`.
 
 ## Verification

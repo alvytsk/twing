@@ -29,17 +29,17 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 ## 5. Hardware session
 
 - [x] 5.1 **[approval]** Swap drivers as described in `design.md`; verify our driver is bound and the kernel log has no warnings
-- [ ] 5.2 Read all values; verify the limit and mode match the state recorded before the swap, and watts match the connected adapter and read 0 without one (DRV-009, DRV-011, DRV-012, DRV-014)
+- [x] 5.2 Read all values; verify the limit and mode match the state recorded before the swap, and watts match the connected adapter and read 0 without one (DRV-009, DRV-011, DRV-012, DRV-014)
 - [x] 5.3 Attempt writes as root and diagnostic reads as a user; verify all fail and the limit is unchanged (DRV-010)
 - [x] 5.4 Read values from several processes at once and count firmware calls while idle; verify results are consistent and the count is recorded (DRV-008)
 - [x] 5.5 **[approval]** Load and unload the module ten times; verify clean logs, no leftover files, the same platform profile handlers, and unchanged limit and mode (DRV-009, DRV-015)
 
 ## 6. Observations
 
-- [ ] 6.1 **[approval]** Suspend and resume with the service disabled; verify suspend works and the limit before and after is recorded in `docs/research.md` (DRV-008)
-- [ ] 6.2 Unplug and reconnect the adapter; verify the limit after each step is recorded in `docs/research.md`
-- [ ] 6.3 **[approval]** For Quiet and Turbo, set the mode with the existing tool, swap drivers and unplug; verify the mode on battery is recorded in `docs/research.md`
-- [ ] 6.4 **[approval]** Roll back; verify `xiaomi_mifs` is bound, the service is enabled, and the limit and mode match the recorded state
+- [x] 6.1 **[approval]** Suspend and resume with the service disabled; verify suspend works and the limit before and after is recorded in `docs/research.md` (DRV-008)
+- [x] 6.2 Unplug and reconnect the adapter; verify the limit after each step is recorded in `docs/research.md`
+- [x] 6.3 **[approval]** For Quiet and Turbo, set the mode with the existing tool, swap drivers and unplug; verify the mode on battery is recorded in `docs/research.md`
+- [x] 6.4 **[approval]** Roll back; verify `xiaomi_mifs` is bound, the service is enabled, and the limit and mode match the recorded state
 
 ## Workflow follow-up
 

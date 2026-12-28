@@ -55,10 +55,69 @@ First session, 2026-12-27, `twing-mifs` (then named `tweakwing-mifs`) on kernel 
 - No firmware call from this driver was counted in 30 s idle on battery, so no caching is needed on this evidence. The count did not cover a battery event.
 - Eleven loads and unloads left the limit, the mode and the profile handlers unchanged, with no kernel warnings.
 
+Second session, 2026-12-28, same kernel, service disabled, limit 60% (code 6), Auto mode (`0x09`), original 100 W charger unless noted. Each step was done once:
+
+| Step | Limit code and mode | Watts |
+|---|---|---|
+| Unplug, about 5 s and 60 s later | Unchanged | 0 |
+| Reconnect, about 5 s and 60 s later | Unchanged | 100 |
+| Suspend to idle on AC for 2 min; on resume and 60 s later | Unchanged | 100 |
+| Suspend to idle on battery for 2 min; on resume and 60 s later | Unchanged | 0 |
+
+- The loss of the limit reported by XiControl was not reproduced. Not covered: longer sleep, connecting or disconnecting the charger during sleep, and other limits.
+- Charging stopped at 60% on AC with the status `Not charging`, so code 6 takes effect.
+- Adapter watts match the rating of the 100 W charger. A charger rated 65 W reads 30, so the value is not always the rating. It may be the power negotiated for that port or cable (inference).
+- Both suspends succeeded, with no kernel warnings from the driver. After rollback the driver, service, limit and mode matched the initial state.
+
+Sleep session, 2026-12-28, same setup, limit 60%, original 100 W charger, suspend to idle. Each was done once:
+
+| Step | On resume and 60 s later | Battery |
+|---|---|---|
+| Charger connected during 3 min of sleep | Code 6, Auto | 58% to 60%, then `Not charging` |
+| Charger disconnected during 2 min of sleep | Code 6, Auto | 60% to 59% |
+| 1 h 44 min of sleep on AC | Code 6, Auto | 60% throughout |
+
+- Neither the reported code nor the enforced limit was lost. Not covered: longer sleep, a shutdown, hibernation.
+
+First write session, 2026-12-29, limit 60%, on AC:
+
+- Writing 60 was skipped and changed nothing.
+- Writing 70 failed with a protocol error and left the limit at 100% (code 0). The battery started charging, so the reset took effect. Rollback restored 60%.
+- The driver required the function echo in byte 3 of the write reply, which is confirmed for reads only. The write reply most likely lacks it (inference); the raw reply was not recorded.
+
+Second write session, 2026-12-29, after the driver stopped requiring the echo, on AC at 60 to 61%:
+
+| Written | Limit read back | Code |
+|---|---|---|
+| 70 | 70 | 5 |
+| 60 | 60 | 6 |
+| 100 | 100 | 0 |
+| 80 | 80 | 1 |
+| 50 | 50 | 7 |
+| 40 | 40 | 8 |
+| 90 | 80 | 1 |
+| 101 | rejected, 80 kept | 1 |
+
+- Charging started within 10 s of raising the limit to 70% and had stopped within 30 s of returning to 60%. The other levels were confirmed by readback only, not by observing where charging stops.
+- A write without root was denied. Rollback restored the original driver, service, limit and mode.
+
+Mode sessions, 2026-12-28, same setup. The mode was set with `xicontrol` on AC before the driver swap. Each was done once:
+
+| Mode on AC | About 5 s after unplugging | 60 s after unplugging |
+|---|---|---|
+| Quiet, `0x02` | Auto, `0x09` | Auto, `0x09` |
+| Turbo, `0x03` | Auto, `0x09` | Auto, `0x09` |
+
+- Only the read-only driver was bound, so the firmware most likely made this change itself (inference). The limit was unchanged.
+- Not covered: whether the mode returns on reconnect, selecting Quiet or Turbo while on battery, and Eco and Full speed.
+
 ## XiControl findings for TM2424 (Third-party)
 
 - Charge levels are 40, 50, 60, 70, 80 and 100%. It reports no 90% level, which contradicts the kernel patch.
 - Firmware loses the limit after sleep and AC changes, so it must be reapplied, including before suspend.
+- After a shutdown the reported limit code was 0 while the battery stayed at 72% on AC with a 60% limit. The reported code may not show what is enforced.
+- The reply to a mode write echoes the requested code even if it was rejected, so only a readback counts.
+- Full speed needs AC. After a restart the mode reads Auto.
 - Fan speed, keyboard backlight level, GPU mode and CPU temperature are not available through MIFS.
 - Adapter power and battery health are readable.
 - Touchpad vibration and click force use a separate HID vendor channel, not MIFS.

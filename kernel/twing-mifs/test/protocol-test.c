@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Host tests for protocol.h. Run with "make test". */
+#include <limits.h>
 #include <stdio.h>
 
 #include "../protocol.h"
+
+#define ARRAY_SIZE(array) (sizeof(array) / sizeof((array)[0]))
 
 static int failures;
 
@@ -130,12 +133,101 @@ static void test_limit_codes(void)
 	CHECK(known == 6);
 }
 
+/* DRV-003 */
+static void test_rounding(void)
+{
+	for (int percent = 0; percent <= 100; percent++) {
+		int expected;
+
+		if (percent <= 45)
+			expected = 40;
+		else if (percent <= 55)
+			expected = 50;
+		else if (percent <= 65)
+			expected = 60;
+		else if (percent <= 75)
+			expected = 70;
+		else if (percent <= 90)
+			expected = 80;
+		else
+			expected = 100;
+		CHECK(mifs_round_limit(percent) == expected);
+	}
+
+	CHECK(mifs_round_limit(-1) == -EINVAL);
+	CHECK(mifs_round_limit(101) == -EINVAL);
+	CHECK(mifs_round_limit(INT_MIN) == -EINVAL);
+	CHECK(mifs_round_limit(INT_MAX) == -EINVAL);
+}
+
+/* DRV-002 */
+static void test_limit_requests(void)
+{
+	static const struct {
+		int level;
+		u8 code;
+	} levels[] = {
+		{ 100, 0 }, { 80, 1 }, { 70, 5 }, { 60, 6 }, { 50, 7 }, { 40, 8 },
+	};
+	int built = 0;
+
+	for (size_t i = 0; i < ARRAY_SIZE(levels); i++) {
+		const u8 expected[MIFS_BUFFER_SIZE] = {
+			0, 0xfb, 0, 0x10, 0x02, 0, levels[i].code,
+		};
+		u8 request[MIFS_BUFFER_SIZE];
+
+		memset(request, 0xfa, sizeof(request));
+		CHECK(mifs_build_limit_request(levels[i].level, request) == 0);
+		CHECK(!memcmp(request, expected, sizeof(request)));
+	}
+
+	for (int level = -300; level <= 300; level++) {
+		u8 request[MIFS_BUFFER_SIZE] = { 0 };
+		static const u8 untouched[MIFS_BUFFER_SIZE];
+		int ret = mifs_build_limit_request(level, request);
+
+		built += !ret;
+		if (ret) {
+			CHECK(ret == -EINVAL);
+			CHECK(!memcmp(request, untouched, sizeof(request)));
+		}
+	}
+	CHECK(built == 6);
+}
+
+/* DRV-005 */
+static void test_limit_write_replies(void)
+{
+	u8 reply[MIFS_BUFFER_SIZE] = { 0, 0x80, 0, 0x10, 0x02, 0, 0x06 };
+
+	CHECK(mifs_check_limit_reply(reply, sizeof(reply)) == 0);
+	CHECK(mifs_check_limit_reply(reply, 2) == 0);
+	for (size_t length = 0; length < 2; length++)
+		CHECK(mifs_check_limit_reply(reply, length) == -EPROTO);
+	CHECK(mifs_check_limit_reply(NULL, 0) == -EPROTO);
+
+	reply[1] = 0xe0;
+	CHECK(mifs_check_limit_reply(reply, sizeof(reply)) == -EOPNOTSUPP);
+	/* Reported by XiControl for a rejected level. */
+	reply[1] = 0x00;
+	CHECK(mifs_check_limit_reply(reply, sizeof(reply)) == -EPROTO);
+
+	/* Only the status is known for writes, unlike for reads. */
+	reply[1] = 0x80;
+	reply[3] = 0x00;
+	CHECK(mifs_check_limit_reply(reply, sizeof(reply)) == 0);
+}
+
 int main(void)
 {
 	test_requests();
 	test_valid_replies();
 	test_rejected_replies();
 	test_limit_codes();
+	test_rounding();
+	test_limit_requests();
+	test_limit_write_replies();
 
 	if (failures) {
 		printf("%d checks failed\n", failures);
