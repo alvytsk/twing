@@ -39,12 +39,13 @@ END
 
 # The packaged files, where a package would put them.
 cp /twing/twingd usr/libexec/twingd
+cp /twing/twingctl usr/bin/twingctl
 cp /twing/twingd.service usr/lib/systemd/system/
 cp /twing/io.github.alvytsk.Twing.service usr/share/dbus-1/system-services/
 cp /twing/io.github.alvytsk.Twing.conf usr/share/dbus-1/system.d/
 cp /twing/io.github.alvytsk.twing.policy usr/share/polkit-1/actions/
 cp /twing/test.sh usr/libexec/twing-test
-chmod 755 usr/libexec/twingd usr/libexec/twing-test
+chmod 755 usr/bin/twingctl usr/libexec/twingd usr/libexec/twing-test
 
 ln -s /usr/lib/systemd/system/dbus-broker.service etc/systemd/system/dbus.service
 cat > etc/systemd/system/twing-test.target <<'END'

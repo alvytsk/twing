@@ -20,6 +20,9 @@ call() { # user ID, method and arguments; prints ok or the error
 	local text
 	if text=$(as "$1" busctl call "${service[@]}" "${@:2}" 2>&1); then echo ok; else echo "$text"; fi
 }
+ctl() { # user ID and arguments of twingctl; prints its output and exit code on one line
+	{ as "$1" twingctl "${@:2}" 2>&1; echo "exit $?"; } | paste -sd'|'
+}
 wait_for() { # expected, command
 	for _ in $(seq 50); do
 		[ "$("${@:2}")" = "$1" ] && break
@@ -41,31 +44,41 @@ check "no session: can read" "y 70" \
 mkfifo -m 666 /tmp/commands
 cat > /tmp/session <<'END'
 while read -r line < /tmp/commands; do
-	eval "busctl call $line" > /tmp/reply 2>&1 && echo ok > /tmp/reply
+	{ twingctl $line 2>&1; echo "exit $?"; } | paste -sd'|' > /tmp/reply
 	mv /tmp/reply /tmp/result
 done
 END
 systemd-run --quiet --unit=login --uid=user -p PAMName=twing-test -p TTYPath=/dev/tty1 \
 	-p StandardInput=tty -E XDG_SEAT=seat0 -E XDG_VTNR=1 bash /tmp/session
-session() { # method and arguments, called by the user in the active session
+session() { # arguments of twingctl, called by the user in the active session
 	rm -f /tmp/result
-	echo "${service[*]} $*" > /tmp/commands
+	echo "$*" > /tmp/commands
 	wait_for yes sh -c '[ -e /tmp/result ] && echo yes' > /dev/null
 	cat /tmp/result
 }
-check "active session: allowed without a password" ok "$(session SetLimit y 60)"
+check "no session: twingctl explains (CTL-004)" \
+	"twingctl: not allowed: only root and the user of the active local session may change the charge limit|exit 1" \
+	"$(ctl 1001 set 60)"
+normal="Limit: 60%|Mode:  normal|exit 0"
+check "active session: allowed without a password (CTL-005)" "$normal" "$(session set 60)"
 check "limit is applied" "limited 60 60 60" "$(shown)"
 check "another user is still denied" "$denied" "$(call 1001 StartFullCharge)"
 check "root is allowed" ok "$(call 0 SetLimit y 70)"
 check "unsupported level (DMN-007)" "Call failed: the hardware does not support 90%" \
-	"$(session SetLimit y 90)"
+	"$(call 0 SetLimit y 90)"
+check "twingctl lists the levels (CTL-004)" \
+	"twingctl: the hardware does not support 90%. Supported: 40%, 50%, 60%, 70%, 80%, 100%|exit 1" \
+	"$(session set 90)"
 check "a user cannot take the name" 1 \
 	"$(as 1000 busctl call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
 		RequestName su io.github.alvytsk.Twing 0 > /dev/null 2>&1; echo $?)"
 
 # DMN-004
-session SetLimit y 60 > /dev/null
-check "start full charge" ok "$(session StartFullCharge)"
+session set 60 > /dev/null
+full="Limit: 100%|Mode:  full charge, returns to 60% when AC is disconnected|exit 0"
+check "start full charge (CTL-002)" "$full" "$(session full)"
+check "cancel (CTL-002)" "$normal" "$(session cancel)"
+check "start again" "$full" "$(session full)"
 check "full charge is active" "full-charge 100 60 100" "$(shown)"
 systemctl restart twingd
 check "full charge survives a restart (DMN-003)" "full-charge 100 60 100" \
@@ -73,24 +86,31 @@ check "full charge survives a restart (DMN-003)" "full-charge 100 60 100" \
 echo 0 > $fake/FACP
 check "unplugging restores the limit" "limited 60 60 60" "$(wait_for "limited 60 60 60" shown)"
 
-check "start on battery" ok "$(session StartFullCharge)"
+check "start on battery (CTL-002)" \
+	"Limit: 100%|Mode:  full charge starts when AC is connected|exit 0" "$(session full)"
 check "waits for AC" "waiting-for-ac 100 60 100" "$(shown)"
 echo 1 > $fake/FACP
 check "AC is noticed" full-charge "$(wait_for full-charge get State)"
 systemctl stop twingd
 check "stopping leaves the limit (DMN-012)" 100 "$(cat $limit)"
 echo 0 > $fake/FACP
-systemctl start twingd
+systemctl mask --runtime --quiet twingd
+check "no daemon (CTL-004)" \
+	"twingctl: twingd is not running. Check \`systemctl status twingd\`|exit 1" "$(ctl 1000 status)"
+systemctl unmask --runtime --quiet twingd
+check "twingctl starts the daemon" "exit 0" "$(ctl 1000 status | grep -o "exit .*")"
 check "unplugged while stopped (DMN-003)" "limited 60 60 60" \
 	"$(wait_for "limited 60 60 60" shown)"
 
 echo 1 > $fake/FACP
-session StartFullCharge > /dev/null
+session full > /dev/null
 echo 2 > $fake/FREJ
 echo 0 > $fake/FACP
 check "failed restore is shown (DMN-004)" "restore-failed 100 60 100" \
 	"$(wait_for "restore-failed 100 60 100" shown)"
-check "retry works" ok "$(session RetryRestore)"
+check "twingctl says what to do (CTL-001)" "Mode:  could not return to 60%; run \`twingctl retry\`" \
+	"$(ctl 1001 status | tr '|' '\n' | grep Mode)"
+check "retry works (CTL-002)" "$normal" "$(session retry)"
 check "limit is back" "limited 60 60 60" "$(shown)"
 
 # DMN-005 with a real logind sleep. The kernel only freezes processes, because
@@ -107,7 +127,9 @@ check "the laptop did sleep" 1 "$(dmesg | grep -c 'PM: suspend exit')"
 rmmod twing-mifs
 busctl --quiet call "${service[@]}" SetLimit y 60 2> /dev/null
 check "driver removed (DMN-009)" "unavailable 0" "$(get State) $(get Limit)"
-check "reason is shown" "the twing-mifs driver is not loaded" "$(get Problem)"
+check "reason is shown (CTL-001)" \
+	"Limit: unavailable|Mode:  charge limit unavailable|Problem: the twing-mifs driver is not loaded|exit 0" \
+	"$(ctl 1001 status)"
 
 # DMN-012
 check "no capabilities" 0000000000000000 \

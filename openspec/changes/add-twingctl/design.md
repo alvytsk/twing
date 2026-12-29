@@ -18,7 +18,7 @@
 
 ### One crate, no shared client library yet
 
-The D-Bus proxy is a module of `twing-cli`. `docs/architecture.md` plans a `twing-client` crate. It is split out when the GUI becomes the second user, as the constitution asks.
+The D-Bus calls are a module of `twing-cli`. `docs/architecture.md` plans a `twing-client` crate. It is split out when the GUI becomes the second user, as the constitution asks.
 
 ### The daemon decides
 
@@ -46,7 +46,7 @@ Mode:  full charge, returns to 60% when AC is disconnected
 | `unavailable` | charge limit unavailable |
 | Unknown name | the name itself |
 
-`Problem` is added on its own line when it is not empty. A limit of 0 means unavailable and is never printed as 0%. Results go to standard output, errors to standard error. There are no colours.
+`Problem` is added on its own line when it is not empty. A limit of 0 means unavailable and is never printed as 0%. Results go to standard output, errors to standard error. There are no colours. `twingctl --help` prints the commands.
 
 ### Exit codes
 
@@ -65,7 +65,7 @@ Mode:  full charge, returns to 60% when AC is disconnected
 | No answer within 10 s | The result is unknown; run `twingctl status` |
 | Any other named error | The daemon's text |
 
-A write normally takes about 200 ms, so 10 s means that something is wrong. `twingctl` never repeats a command by itself.
+A write normally takes about 200 ms, so 10 s means that something is wrong. `twingctl` never repeats a command by itself. A connection that breaks during a change is reported the same way.
 
 ## Testing
 

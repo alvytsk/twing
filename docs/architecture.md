@@ -15,9 +15,10 @@ crates/twing-core  domain types, capabilities, charge policy, simulator
 
 | Added in | Crate | Reason |
 |---|---|---|
-| v0.2 | `twing-hardware`, `twing-cli` (`twingctl`) | Real sysfs discovery and a second front end |
-| v0.2 | `twing-daemon` (`twingd`), `twing-client` | Privileged writes over D-Bus |
-| v0.2 | `kernel/twing-mifs` (C, not a crate) | Firmware access with a standard ABI (ADR-0003) |
+| v0.2, exists | `twing-daemon` (`twingd`) | Policy, sysfs access and privileged writes behind D-Bus |
+| v0.2, exists | `twing-cli` (`twingctl`) | Charge limit from a terminal, the first D-Bus client |
+| v0.2 | `twing-client` | D-Bus client code, split out of `twing-cli` when the GUI needs it |
+| v0.2, exists | `kernel/twing-mifs` (C, not a crate) | Firmware access with a standard ABI (ADR-0003) |
 | v0.3 | Session agent, form to be decided | niri, keys and brightness need the user session |
 
 ## Target system
