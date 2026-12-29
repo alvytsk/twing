@@ -3,8 +3,6 @@
 #[cfg(target_os = "linux")]
 mod args;
 #[cfg(target_os = "linux")]
-mod client;
-#[cfg(target_os = "linux")]
 mod text;
 
 #[cfg(target_os = "linux")]
@@ -45,7 +43,7 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(target_os = "linux")]
 async fn status() -> Result<String, String> {
-    let status = async { client::Client::connect().await?.status().await }.await;
+    let status = async { twing_client::Client::connect().await?.status().await }.await;
     status
         .map(|status| text::describe(&status))
         .map_err(|error| {
@@ -58,11 +56,11 @@ async fn status() -> Result<String, String> {
 
 /// Makes one attempt and returns the state the daemon confirms afterwards.
 #[cfg(target_os = "linux")]
-async fn perform(change: args::Change) -> Result<String, String> {
-    use client::Error;
+async fn perform(change: twing_client::Change) -> Result<String, String> {
+    use twing_client::Error;
 
     let unknown = "the result is unknown. Run `twingctl status`";
-    let client = client::Client::connect()
+    let client = twing_client::Client::connect()
         .await
         .map_err(|error| explain(error, unknown))?;
     match client.change(change).await {
@@ -89,8 +87,8 @@ async fn perform(change: args::Change) -> Result<String, String> {
 }
 
 #[cfg(target_os = "linux")]
-fn explain(error: client::Error, no_answer: &str) -> String {
-    use client::Error;
+fn explain(error: twing_client::Error, no_answer: &str) -> String {
+    use twing_client::Error;
 
     match error {
         Error::NoBus(text) => format!("cannot connect to the system bus: {text}"),

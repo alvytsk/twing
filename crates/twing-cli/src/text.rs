@@ -1,14 +1,6 @@
 //! What the user reads about the daemon's state.
 
-/// The daemon's properties. A limit of 0 means unavailable.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Status {
-    pub limit: u8,
-    pub wanted: u8,
-    pub supported: Vec<u8>,
-    pub state: String,
-    pub problem: String,
-}
+use twing_client::Status;
 
 pub fn describe(status: &Status) -> String {
     let limit = percent(status.limit).unwrap_or_else(|| "unavailable".to_owned());

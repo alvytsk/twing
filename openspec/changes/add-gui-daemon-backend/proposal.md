@@ -1,6 +1,6 @@
 # Proposal: GUI on the real backend
 
-Status: Draft
+Status: Approved 2026-12-29
 
 ## Why
 

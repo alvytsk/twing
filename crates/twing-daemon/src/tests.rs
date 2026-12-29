@@ -4,19 +4,17 @@
 use std::{
     collections::HashMap,
     fs,
-    io::{BufRead, BufReader},
     path::PathBuf,
-    process::{Child, Command, Stdio},
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
 
 use futures::{StreamExt, channel::mpsc, executor::block_on};
-use tempfile::TempDir;
+use twing_client::test_support::PrivateBus;
 use zbus::{
-    Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant, connection, interface,
-    message::Type, object_server::SignalEmitter, proxy,
+    Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant, interface, message::Type,
+    object_server::SignalEmitter, proxy,
 };
 
 use crate::{
@@ -107,54 +105,20 @@ enum Polkit {
 }
 
 struct Laptop {
-    directory: TempDir,
-    bus: Child,
-    address: String,
+    bus: PrivateBus,
     services: Connection,
     client: Connection,
     asked: Arc<Mutex<Vec<(String, String)>>>,
     events: Option<mpsc::UnboundedSender<Event>>,
 }
 
-impl Drop for Laptop {
-    fn drop(&mut self) {
-        let _ = self.bus.kill();
-        let _ = self.bus.wait();
-    }
-}
-
 impl Laptop {
     fn new(limit: u8, polkit: Polkit) -> Self {
-        let directory = TempDir::new().unwrap();
-        let config = directory.path().join("bus.conf");
-        fs::write(
-            &config,
-            r#"<busconfig>
-  <type>session</type>
-  <listen>unix:tmpdir=/tmp</listen>
-  <policy context="default">
-    <allow send_destination="*" eavesdrop="true"/>
-    <allow receive_sender="*"/>
-    <allow own="*"/>
-  </policy>
-</busconfig>"#,
-        )
-        .unwrap();
-        let mut bus = Command::new("dbus-daemon")
-            .arg(format!("--config-file={}", config.display()))
-            .args(["--nofork", "--print-address"])
-            .stdout(Stdio::piped())
-            .spawn()
-            .expect("dbus-daemon is needed for these tests");
-        let mut address = String::new();
-        BufReader::new(bus.stdout.take().unwrap())
-            .read_line(&mut address)
-            .unwrap();
-        let address = address.trim().to_owned();
-
+        let bus = PrivateBus::new();
         let asked = Arc::new(Mutex::new(Vec::new()));
         let services = block_on(async {
-            let mut builder = connection::Builder::address(address.as_str())
+            let mut builder = bus
+                .builder()
                 .name("org.freedesktop.login1")
                 .serve_at("/org/freedesktop/login1", FakeLogin);
             if !matches!(polkit, Polkit::Missing) {
@@ -168,12 +132,10 @@ impl Laptop {
             }
             builder.build().await.unwrap()
         });
-        let client = connect(&address);
+        let client = bus.connect();
 
         let laptop = Self {
-            directory,
             bus,
-            address,
             services,
             client,
             asked,
@@ -184,13 +146,13 @@ impl Laptop {
         laptop.put("BAT0/type", "Battery");
         laptop.put("BAT0/extensions/twing-mifs/x", "");
         laptop.put("BAT0/charge_control_end_threshold", &limit.to_string());
-        fs::create_dir(laptop.directory.path().join("state")).unwrap();
+        fs::create_dir(laptop.bus.directory().join("state")).unwrap();
         laptop
     }
 
     fn supply(&self, path: &str) -> PathBuf {
-        self.directory
-            .path()
+        self.bus
+            .directory()
             .join("sys/class/power_supply")
             .join(path)
     }
@@ -207,10 +169,10 @@ impl Laptop {
 
     /// Runs the daemon as `main` does, but without kernel events.
     fn start(&mut self) {
-        let hardware = Arc::new(Sysfs::new(self.directory.path().join("sys")));
-        let store = Store::new(self.directory.path().join("state"));
+        let hardware = Arc::new(Sysfs::new(self.bus.directory().join("sys")));
+        let store = Store::new(self.bus.directory().join("state"));
         let engine = Engine::new(hardware.clone(), store);
-        let connection = connect(&self.address);
+        let connection = self.bus.connect();
         let (events, incoming) = mpsc::unbounded();
         let (ask_upower, upower_requests) = mpsc::unbounded();
         self.events = Some(events.clone());
@@ -262,10 +224,6 @@ impl Laptop {
         let events = self.events.as_ref().unwrap();
         events.unbounded_send(Event::Refresh).unwrap();
     }
-}
-
-fn connect(address: &str) -> Connection {
-    block_on(connection::Builder::address(address).build()).unwrap()
 }
 
 fn error_name(result: zbus::Result<()>) -> String {
@@ -427,7 +385,9 @@ fn dmn_009_missing_driver_is_reported_and_recovers() {
 fn dmn_010_upower_conflict_is_reported() {
     let mut laptop = Laptop::new(80, Polkit::Allows);
     let _upower = block_on(
-        connection::Builder::address(laptop.address.as_str())
+        laptop
+            .bus
+            .builder()
             .name("org.freedesktop.UPower")
             .serve_at("/org/freedesktop/UPower", FakeUpower)
             .serve_at("/battery", FakeUpowerBattery)

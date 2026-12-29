@@ -4,9 +4,9 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 ## 1. Shared client
 
-- [ ] 1.1 Move the client from `twing-cli` to `twing-client`; verify the `twingctl` tests pass unchanged
-- [ ] 1.2 Move the private bus helper to a `test-support` feature; verify it is not part of normal builds
-- [ ] 1.3 Write failing tests for following the daemon: changes, leaving and returning, then implement it (APP-005)
+- [x] 1.1 Move the client from `twing-cli` to `twing-client`; verify the `twingctl` tests pass unchanged
+- [x] 1.2 Move the private bus helper to a `test-support` feature; verify it is not part of normal builds
+- [x] 1.3 Write failing tests for following the daemon: changes, leaving and returning, then implement it (APP-005)
 
 ## 2. Domain types
 
