@@ -25,7 +25,7 @@ Facts this design relies on:
 
 ### zbus with its own executor, no Tokio
 
-The daemon waits for a few event sources and makes one blocking write of about 200 ms at a time. `zbus` includes an executor that is enough for this. The write runs on a separate thread, so the state stays readable.
+The daemon waits for a few event sources and makes one blocking write of about 200 ms at a time. `zbus` includes an executor that is enough for this. The write runs on a separate thread, so the state stays readable. A command that arrives while the daemon restores a limit by itself waits for it; a command during another command fails as busy.
 
 ### Events instead of polling
 
@@ -46,7 +46,7 @@ AC means a supply of type `Mains` with `online` 1. The USB-C supplies have devic
 3. Without one, adopt the reported limit and write nothing. Until the first confirmed write in this run, a reported 100% counts as unconfirmed, so a request for 100% is still written.
 4. If full charge mode was active and AC is gone, restore the limit. If it was still waiting for AC, keep waiting.
 
-If the attribute is missing, the daemon keeps running, reports the limit as unavailable with a reason, and looks again at the next event or command.
+The daemon knows the levels of `twing-mifs` only, since the kernel interface cannot list them. If the attribute is missing, read-only or provided by another driver, the daemon keeps running, reports the limit as unavailable with a reason, and looks again at the next event or command.
 
 A disconnect and reconnect while the laptop is off or asleep cannot be seen. Full charge mode then continues until the next disconnect.
 

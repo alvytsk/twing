@@ -5466,6 +5466,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "twing-daemon"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "rustix",
+ "serde",
+ "tempfile",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "tracing-subscriber",
+ "twing-core",
+ "zbus 6.9.0",
+]
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

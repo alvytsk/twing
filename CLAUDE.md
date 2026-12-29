@@ -36,5 +36,5 @@ cargo test --workspace
 
 ```sh
 sudo dnf install gcc pkgconf-pkg-config fontconfig-devel wayland-devel \
-  libxkbcommon-devel libxcb-devel vulkan-loader
+  libxkbcommon-devel libxcb-devel vulkan-loader dbus-daemon
 ```

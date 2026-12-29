@@ -15,12 +15,12 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 ## 3. Daemon
 
 - [ ] 3.1 Create the crate; verify the Windows job still builds the workspace
-- [ ] 3.2 Read and write the limit and AC under a configurable root; verify with a temporary directory, including missing and unreadable files (DMN-008, DMN-009)
-- [ ] 3.3 Store the state atomically; verify first start, damaged file, unknown version and an interrupted write (DMN-001 to DMN-003)
-- [ ] 3.4 Connect power and sleep events to the policy; verify unplugging, resume, a lost limit and an external change (DMN-004, DMN-005)
-- [ ] 3.5 Add the D-Bus interface; verify results, errors, signal order and the busy case on a private bus (DMN-007, DMN-008)
-- [ ] 3.6 Add Polkit; verify allowed, denied and unreachable with a fake service (DMN-006)
-- [ ] 3.7 Report missing drivers and conflicts (DMN-009, DMN-010)
+- [x] 3.2 Read and write the limit and AC under a configurable root; verify with a temporary directory, including missing and unreadable files (DMN-008, DMN-009)
+- [x] 3.3 Store the state atomically; verify first start, damaged file, unknown version and an interrupted write (DMN-001 to DMN-003)
+- [x] 3.4 Connect power and sleep events to the policy; verify unplugging, resume, a lost limit and an external change (DMN-004, DMN-005)
+- [x] 3.5 Add the D-Bus interface; verify results, errors, signal order and the busy case on a private bus (DMN-007, DMN-008)
+- [x] 3.6 Add Polkit; verify allowed, denied and unreachable with a fake service (DMN-006)
+- [x] 3.7 Report missing drivers and conflicts (DMN-009, DMN-010)
 
 ## 4. Service
 

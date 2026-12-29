@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/twing", "crates/twing-core"]
+members = ["crates/twing", "crates/twing-core", "crates/twing-daemon"]
 
 [workspace.package]
 version = "0.1.0"
@@ -17,9 +17,14 @@ gpui_renderer_wgpu = { version = "=0.3.0", default-features = false }
 gpui_platform = { version = "=0.3.0", default-features = false }
 futures = "0.3"
 proptest = "1"
+rustix = { version = "1.1", features = ["net"] }
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
 thiserror = "2"
+toml = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zbus = "6.9"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
