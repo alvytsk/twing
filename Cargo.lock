@@ -5454,7 +5454,9 @@ dependencies = [
  "gpui_renderer_wgpu",
  "tracing",
  "tracing-subscriber",
+ "twing-client",
  "twing-core",
+ "zbus 6.9.0",
 ]
 
 [[package]]
@@ -5462,7 +5464,17 @@ name = "twing-cli"
 version = "0.1.0"
 dependencies = [
  "futures",
+ "twing-client",
+ "zbus 6.9.0",
+]
+
+[[package]]
+name = "twing-client"
+version = "0.1.0"
+dependencies = [
+ "futures",
  "tempfile",
+ "twing-client",
  "zbus 6.9.0",
 ]
 
@@ -5485,6 +5497,7 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
+ "twing-client",
  "twing-core",
  "zbus 6.9.0",
 ]

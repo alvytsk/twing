@@ -1,5 +1,7 @@
 //! The command line.
 
+use twing_client::Change;
+
 pub const USAGE: &str = "\
 Usage: twingctl COMMAND
 
@@ -15,14 +17,6 @@ pub enum Action {
     Help,
     Status,
     Change(Change),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Change {
-    SetLimit(u8),
-    StartFullCharge,
-    CancelFullCharge,
-    RetryRestore,
 }
 
 /// Returns `None` for wrong usage. The daemon decides which limits are valid.

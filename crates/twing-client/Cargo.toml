@@ -1,0 +1,23 @@
+[package]
+name = "twing-client"
+description = "Client for the D-Bus interface of twingd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# A private bus for tests. Only for dev-dependencies.
+test-support = ["dep:tempfile"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+futures.workspace = true
+tempfile = { workspace = true, optional = true }
+zbus.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+twing-client = { path = ".", features = ["test-support"] }
+
+[lints]
+workspace = true

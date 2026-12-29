@@ -3,17 +3,15 @@
 #![cfg(target_os = "linux")]
 
 use std::{
-    fs,
-    io::{BufRead, BufReader},
-    process::{Child, Command, Output, Stdio},
+    process::{Command, Output},
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
 
 use futures::executor::block_on;
-use tempfile::TempDir;
-use zbus::{Connection, DBusError, connection, interface};
+use twing_client::test_support::PrivateBus;
+use zbus::{Connection, DBusError, interface};
 
 #[derive(Debug, DBusError)]
 #[zbus(prefix = "io.github.alvytsk.Twing.Error")]
@@ -128,51 +126,15 @@ impl FakeDaemon {
 }
 
 struct Bus {
-    _directory: TempDir,
-    process: Child,
-    address: String,
+    bus: PrivateBus,
     daemon: Option<Connection>,
     calls: Arc<Mutex<Vec<String>>>,
 }
 
-impl Drop for Bus {
-    fn drop(&mut self) {
-        let _ = self.process.kill();
-        let _ = self.process.wait();
-    }
-}
-
 impl Bus {
     fn without_daemon() -> Self {
-        let directory = TempDir::new().unwrap();
-        let config = directory.path().join("bus.conf");
-        fs::write(
-            &config,
-            r#"<busconfig>
-  <type>session</type>
-  <listen>unix:tmpdir=/tmp</listen>
-  <policy context="default">
-    <allow send_destination="*" eavesdrop="true"/>
-    <allow receive_sender="*"/>
-    <allow own="*"/>
-  </policy>
-</busconfig>"#,
-        )
-        .unwrap();
-        let mut process = Command::new("dbus-daemon")
-            .arg(format!("--config-file={}", config.display()))
-            .args(["--nofork", "--print-address"])
-            .stdout(Stdio::piped())
-            .spawn()
-            .expect("dbus-daemon is needed for these tests");
-        let mut address = String::new();
-        BufReader::new(process.stdout.take().unwrap())
-            .read_line(&mut address)
-            .unwrap();
         Self {
-            _directory: directory,
-            process,
-            address: address.trim().to_owned(),
+            bus: PrivateBus::new(),
             daemon: None,
             calls: Arc::default(),
         }
@@ -192,7 +154,8 @@ impl Bus {
         };
         bus.daemon = Some(
             block_on(
-                connection::Builder::address(bus.address.as_str())
+                bus.bus
+                    .builder()
                     .serve_at("/io/github/alvytsk/Twing", daemon)
                     .name("io.github.alvytsk.Twing")
                     .build(),
@@ -203,7 +166,7 @@ impl Bus {
     }
 
     fn run(&self, arguments: &[&str]) -> Output {
-        run(&self.address, arguments)
+        run(self.bus.address(), arguments)
     }
 
     fn calls(&self) -> Vec<String> {
@@ -364,13 +327,13 @@ fn ctl_004_no_answer() {
 #[test]
 fn ctl_004_daemon_dies_during_a_change() {
     let mut bus = Bus::new(Behaviour::NeverAnswers);
-    let address = bus.address.clone();
+    let address = bus.bus.address().to_owned();
     let client = thread::spawn(move || run(&address, &["full"]));
     while bus.calls().is_empty() {
         thread::sleep(Duration::from_millis(10));
     }
     drop(bus.daemon.take());
-    let _ = bus.process.kill();
+    bus.bus.stop();
     fails(
         &client.join().unwrap(),
         "twingctl: twingd did not answer, so the result is unknown. Run `twingctl status`\n",

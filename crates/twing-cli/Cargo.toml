@@ -12,11 +12,12 @@ name = "twingctl"
 path = "src/main.rs"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+twing-client.workspace = true
 futures.workspace = true
-zbus.workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-tempfile.workspace = true
+twing-client = { workspace = true, features = ["test-support"] }
+zbus.workspace = true
 
 [lints]
 workspace = true

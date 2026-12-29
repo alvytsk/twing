@@ -337,10 +337,12 @@ impl RenderOnce for ProgressBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let fraction = |percent: u8| relative(f32::from(percent) / 100.);
+        let selector = self.label.clone();
         div()
             .id(self.label.clone())
             .role(Role::Meter)
             .aria_label(self.label)
+            .debug_selector(move || selector.to_string())
             .aria_numeric_value(self.percent.into())
             .aria_min_numeric_value(0.)
             .aria_max_numeric_value(100.)

@@ -2,7 +2,6 @@ use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, Render, Role,
     Subscription, Window, actions, div, prelude::*, px,
 };
-use twing_core::Simulator;
 
 use super::{battery::Battery, overview::Overview, simulator::SimulatorPanel};
 use crate::{
@@ -75,8 +74,7 @@ pub struct Shell {
 }
 
 impl Shell {
-    pub fn new(simulator: Simulator, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let store = cx.new(|cx| HardwareStore::new(simulator, cx));
+    pub fn new(store: Entity<HardwareStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
 
@@ -119,6 +117,9 @@ impl Shell {
     }
 
     fn toggle_simulator(&mut self, cx: &mut Context<Self>) {
+        if self.store.read(cx).simulator().is_none() {
+            return;
+        }
         self.simulator_open = !self.simulator_open;
         cx.notify();
     }
@@ -153,6 +154,7 @@ impl Shell {
 
     fn header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let title = self.screen.title();
+        let simulated = self.store.read(cx).simulator().is_some();
         div()
             .flex_none()
             .min_h(px(44.))
@@ -173,11 +175,14 @@ impl Shell {
                     .flex_1()
                     .child(title),
             )
-            .child(Badge::new("Simulated hardware", Tone::Warn))
-            .child(
-                Button::new("Simulator")
-                    .on_click(cx.listener(|shell, _, _, cx| shell.toggle_simulator(cx))),
-            )
+            .when(simulated, |header| {
+                header
+                    .child(Badge::new("Simulated hardware", Tone::Warn))
+                    .child(
+                        Button::new("Simulator")
+                            .on_click(cx.listener(|shell, _, _, cx| shell.toggle_simulator(cx))),
+                    )
+            })
     }
 }
 
