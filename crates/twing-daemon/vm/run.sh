@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests twingd in a VM with the real systemd, D-Bus, Polkit and logind, the
+# Tests twingd and twingctl in a VM with the real systemd, D-Bus, Polkit and logind, the
 # twing-mifs driver and fake firmware. Uses the running kernel and shares only
 # /usr with the VM, read-only. Changes nothing on the host.
 #
@@ -28,7 +28,7 @@ make -s -C "$modules/build" M="$work/driver" modules > "$work/driver.log" 2>&1 &
 first=$!
 make -s -C "$modules/build" M="$work/fakectl" modules > "$work/fakectl.log" 2>&1 &
 second=$!
-(cd "$repository" && cargo build --quiet --release --locked -p twing-daemon)
+(cd "$repository" && cargo build --quiet --release --locked -p twing-daemon -p twing-cli)
 wait $first || { cat "$work/driver.log"; exit 1; }
 wait $second || { cat "$work/fakectl.log"; exit 1; }
 "$iasl" -p "$work/fake" "$driver/test/vm/fake-firmware.asl" > "$work/iasl.log" ||
@@ -42,7 +42,7 @@ for module in $(modprobe --show-depends -S "$release" -a 9p 9pnet_virtio overlay
 	xz -dc "$module" > "$stage/modules/$name"
 	echo "$name" >> "$stage/modules/order"
 done
-cp "$repository/target/release/twingd" "$here/test.sh" "$crate"/data/* "$stage"
+cp "$repository"/target/release/{twingd,twingctl} "$here/test.sh" "$crate"/data/* "$stage"
 cp "$here/init" "$work/initrd/init"
 cp "$busybox" "$work/initrd/bin/busybox"
 chmod +x "$work/initrd/init"

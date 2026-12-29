@@ -1,0 +1,22 @@
+[package]
+name = "twing-cli"
+description = "Command-line client for twingd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "twingctl"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+futures.workspace = true
+zbus.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

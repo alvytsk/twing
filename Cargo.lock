@@ -5458,6 +5458,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "twing-cli"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "tempfile",
+ "zbus 6.9.0",
+]
+
+[[package]]
 name = "twing-core"
 version = "0.1.0"
 dependencies = [

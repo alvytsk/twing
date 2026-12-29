@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/twing", "crates/twing-core", "crates/twing-daemon"]
+members = ["crates/twing", "crates/twing-cli", "crates/twing-core", "crates/twing-daemon"]
 
 [workspace.package]
 version = "0.1.0"
