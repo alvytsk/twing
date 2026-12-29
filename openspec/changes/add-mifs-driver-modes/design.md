@@ -80,6 +80,16 @@ A code outside the table reads as "no data available". The raw code stays in deb
 - The build has no warnings and `sparse` reports nothing. `checkpatch` has two known findings, explained in the driver's README.
 - The fake firmware now compares unused request bytes at once instead of in a loop. A call took about 0.5 s before, mostly in the ACPI interpreter of the debug kernel.
 
+## Hardware results (2026-12-29)
+
+Details are in `docs/research.md`. Answers to the open questions above:
+
+- All five modes are accepted on AC and on battery, and read back within 12 ms, once 88 ms. The 500 ms limit stays as a margin.
+- Selecting a mode on battery works, contrary to the third-party claim, and changes the processor's power limit.
+- On AC the modes change the power under load, from 15 W to 50 W.
+- After unplugging the 100 W charger the firmware selects Auto and keeps it after reconnecting. The next change must therefore decide whether the daemon sets the wanted mode again.
+- On battery the `tuned` profile can hide the effect of a mode. The clients must not promise more power than that.
+
 ## Risks / Trade-offs
 
 - [A mode raises heat or fan noise] → These are the vendor's modes, and the firmware keeps its thermal control. The session returns to Auto after each step and at the end.

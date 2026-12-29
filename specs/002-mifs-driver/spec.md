@@ -61,7 +61,7 @@ Sources: [XiControl protocol notes](https://github.com/Oksion/XiControl/blob/mai
 ## Hardware checks required
 
 1. **Code 4 is disputed.** XiControl measured 80%; the kernel patch and mibookpro14-powerlimit say 90%. Until charging is observed, 90% is not offered.
-2. Which modes persist on battery. Observed 2026-12-28: Quiet and Turbo set on AC fall back to Auto after unplugging. Observed 2026-12-29: Turbo was kept after unplugging, and all five modes were accepted and reported on battery. Open: what causes the fallback, and whether the modes take effect on battery.
+2. Which modes persist on battery. Observed 2026-12-28: Quiet and Turbo set on AC fall back to Auto after unplugging. Observed 2026-12-29: Turbo was kept after unplugging, and all five modes were accepted and reported on battery. With the 100 W charger Turbo and Quiet fall back to Auto on unplugging and do not return. On battery the modes change the processor's power limit. Open: Eco when unplugged.
 3. Whether the limit is lost on AC changes and suspend on Linux. Observed 2026-12-28: not lost on unplug, reconnect, AC changes during sleep or 1 h 44 min of sleep on AC. Open: shutdown and hibernation.
 4. Answered by ADR-0005: the driver registers no platform profile, so tuned does not see the mode.
 
