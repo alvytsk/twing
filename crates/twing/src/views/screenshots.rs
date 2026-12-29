@@ -9,7 +9,7 @@ use gpui_renderer_wgpu::CosmicTextSystem;
 use twing_core::{ChargeLevel, Command, SimCommand, Simulator};
 
 use super::{Shell, bind_keys};
-use crate::{assets::Assets, theme::Theme};
+use crate::{assets::Assets, store::HardwareStore, theme::Theme};
 
 const WRITE_TIME: Duration = Duration::from_millis(400);
 
@@ -85,7 +85,9 @@ fn capture(shot: &Shot, directory: &std::path::Path) {
     });
     let window = cx
         .open_window(size(px(shot.size.0), px(shot.size.1)), |window, cx| {
-            gpui::AppContext::new(cx, |cx| Shell::new(Simulator::default(), window, cx))
+            let store =
+                gpui::AppContext::new(cx, |cx| HardwareStore::simulated(Simulator::default(), cx));
+            gpui::AppContext::new(cx, |cx| Shell::new(store, window, cx))
         })
         .unwrap();
     let handle = window.into();

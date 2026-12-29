@@ -1,5 +1,5 @@
 use gpui::{Context, Entity, IntoElement, Render, Subscription, Window, div, prelude::*, px};
-use twing_core::Feature;
+use twing_core::{ChargeLevel, Feature};
 
 use crate::{
     components::{MetricValue, ProgressBar, Section, SettingRow},
@@ -26,8 +26,9 @@ impl Render for Overview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let snapshot = self.store.read(cx).snapshot();
         let battery = &snapshot.battery;
-        let limit = snapshot.charge_limit.current;
+        let limit = snapshot.limit().filter(|limit| !limit.is_full());
         let (status, tone) = present::status(snapshot);
+        let unsupported: Vec<_> = present::unsupported(snapshot).collect();
 
         div()
             .flex()
@@ -40,14 +41,14 @@ impl Render for Overview {
                     .gap(px(12.))
                     .child(MetricValue::new(
                         "Battery",
-                        format!("{}%", battery.percent),
+                        present::percent(battery),
                         status,
                         tone,
                     ))
-                    .child(
-                        ProgressBar::new("Battery level", battery.percent, tone)
-                            .marker((!limit.is_full()).then_some(limit.percent())),
-                    ),
+                    .children(battery.percent.map(|percent| {
+                        ProgressBar::new("Battery level", percent, tone)
+                            .marker(limit.map(ChargeLevel::percent))
+                    })),
             )
             .child(
                 Section::new("Power")
@@ -58,19 +59,25 @@ impl Render for Overview {
                     .child(SettingRow::new("Battery power").value(present::power(battery)))
                     .child(
                         SettingRow::new(present::feature(Feature::ChargeLimit))
-                            .value(limit.to_string()),
+                            .value(present::limit(snapshot)),
                     )
                     .child(
-                        SettingRow::new("Full charge")
-                            .value(present::full_charge(&snapshot.policy)),
+                        SettingRow::new("Full charge").value(
+                            snapshot.policy().map_or_else(
+                                || present::NOT_AVAILABLE.into(),
+                                present::full_charge,
+                            ),
+                        ),
                     ),
             )
-            .child(Section::new("Not supported on this device").children(
-                present::unsupported(snapshot).map(|(name, reason)| {
-                    SettingRow::new(name)
-                        .description(reason)
-                        .value("Unsupported")
-                }),
-            ))
+            .when(!unsupported.is_empty(), |el| {
+                el.child(Section::new("Not supported on this device").children(
+                    unsupported.into_iter().map(|(name, reason)| {
+                        SettingRow::new(name)
+                            .description(reason)
+                            .value("Unsupported")
+                    }),
+                ))
+            })
     }
 }

@@ -26,7 +26,7 @@ pub struct FailedOperation {
 
 pub struct HardwareStore {
     snapshot: Snapshot,
-    simulator: SimStatus,
+    simulator: Option<SimStatus>,
     pending: Option<PendingOperation>,
     failure: Option<FailedOperation>,
     connected: bool,
@@ -37,17 +37,38 @@ pub struct HardwareStore {
 }
 
 impl HardwareStore {
-    pub fn new(simulator: Simulator, cx: &mut Context<Self>) -> Self {
-        let (requests, request_rx) = mpsc::unbounded();
-        let (update_tx, updates) = mpsc::unbounded();
+    pub fn simulated(simulator: Simulator, cx: &mut Context<Self>) -> Self {
         let snapshot = simulator.snapshot().clone();
         let status = simulator.status();
         let executor = cx.background_executor().clone();
-        let backend = cx.background_spawn(backend::run(simulator, request_rx, update_tx, executor));
+        Self::new(snapshot, Some(status), cx, |requests, updates| {
+            backend::run(simulator, requests, updates, executor)
+        })
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn real(cx: &mut Context<Self>) -> Self {
+        use crate::laptop;
+
+        Self::new(laptop::unknown(), None, cx, |requests, updates| {
+            laptop::run(zbus::connection::Builder::system, requests, updates)
+        })
+    }
+
+    /// `simulator` is present only for simulated hardware.
+    pub fn new<B: Future<Output = ()> + Send + 'static>(
+        snapshot: Snapshot,
+        simulator: Option<SimStatus>,
+        cx: &mut Context<Self>,
+        backend: impl FnOnce(UnboundedReceiver<Request>, UnboundedSender<Update>) -> B,
+    ) -> Self {
+        let (requests, request_rx) = mpsc::unbounded();
+        let (update_tx, updates) = mpsc::unbounded();
+        let backend = cx.background_spawn(backend(request_rx, update_tx));
 
         Self {
             snapshot,
-            simulator: status,
+            simulator,
             pending: None,
             failure: None,
             connected: true,
@@ -76,7 +97,8 @@ impl HardwareStore {
         &self.snapshot
     }
 
-    pub fn simulator(&self) -> SimStatus {
+    /// Present only for simulated hardware.
+    pub fn simulator(&self) -> Option<SimStatus> {
         self.simulator
     }
 
@@ -96,7 +118,10 @@ impl HardwareStore {
     pub fn can_submit(&self) -> bool {
         self.connected
             && self.pending.is_none()
-            && !matches!(self.snapshot.policy, PolicyState::Restoring { .. })
+            && self
+                .snapshot
+                .policy()
+                .is_some_and(|policy| !matches!(policy, PolicyState::Restoring { .. }))
     }
 
     pub fn submit(&mut self, command: Command, cx: &mut Context<Self>) {
@@ -115,6 +140,11 @@ impl HardwareStore {
         if let Some(failure) = self.failure.clone() {
             self.submit(failure.command, cx);
         }
+    }
+
+    /// Asks the backend to look again at what was unavailable.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.send(Request::Refresh, cx);
     }
 
     pub fn control_simulator(&mut self, command: SimCommand, cx: &mut Context<Self>) {
@@ -148,7 +178,7 @@ impl HardwareStore {
                     error,
                 });
             }
-            Update::Sim(status) => self.simulator = status,
+            Update::Sim(status) => self.simulator = Some(status),
         }
         cx.notify();
     }
@@ -181,7 +211,7 @@ mod tests {
     }
 
     fn store(cx: &mut TestAppContext, percent: u8) -> Entity<HardwareStore> {
-        cx.new(|cx| HardwareStore::new(Simulator::new(percent, level(80), true), cx))
+        cx.new(|cx| HardwareStore::simulated(Simulator::new(percent, level(80), true), cx))
     }
 
     fn pass(cx: &mut TestAppContext, time: Duration) {
@@ -211,14 +241,14 @@ mod tests {
         pass(cx, Duration::from_millis(200));
         store.read_with(cx, |store, _| {
             assert_eq!(store.pending().map(|p| p.command), Some(command));
-            assert_eq!(store.snapshot().charge_limit.current, level(80));
+            assert_eq!(store.snapshot().limit(), Some(level(80)));
             assert!(!store.can_submit(), "BAT-005");
         });
         pass(cx, WRITE_TIME);
         store.read_with(cx, |store, _| {
             assert_eq!(store.pending(), None);
             assert_eq!(store.failure(), None);
-            assert_eq!(store.snapshot().charge_limit.current, level(60));
+            assert_eq!(store.snapshot().limit(), Some(level(60)));
         });
     }
 
@@ -231,7 +261,7 @@ mod tests {
         });
         pass(cx, WRITE_TIME);
         store.update(cx, |store, cx| {
-            assert_eq!(store.snapshot().charge_limit.current, level(80));
+            assert_eq!(store.snapshot().limit(), Some(level(80)));
             assert_eq!(
                 store.failure().map(|f| f.error.clone()),
                 Some(OpError::WriteFailed)
@@ -241,7 +271,7 @@ mod tests {
         pass(cx, WRITE_TIME);
         store.read_with(cx, |store, _| {
             assert_eq!(store.failure(), None);
-            assert_eq!(store.snapshot().charge_limit.current, level(60));
+            assert_eq!(store.snapshot().limit(), Some(level(60)));
         });
     }
 
@@ -269,8 +299,8 @@ mod tests {
         cx.run_until_parked();
         store.read_with(cx, |store, _| {
             let battery = &store.snapshot().battery;
-            assert_eq!(battery.percent, 80);
-            assert_eq!(battery.status, ChargeStatus::NotCharging);
+            assert_eq!(battery.percent, Some(80));
+            assert_eq!(battery.status, Some(ChargeStatus::NotCharging));
         });
     }
 
@@ -283,7 +313,7 @@ mod tests {
         });
         pass(cx, WRITE_TIME);
         store.read_with(cx, |store, _| {
-            assert_eq!(store.snapshot().charge_limit.current, level(60));
+            assert_eq!(store.snapshot().limit(), Some(level(60)));
         });
     }
 

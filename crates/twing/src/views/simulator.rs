@@ -33,8 +33,8 @@ impl SimulatorPanel {
 impl Render for SimulatorPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let store = self.store.read(cx);
-        let on_ac = store.snapshot().power_source == PowerSource::Ac;
-        let status = store.simulator();
+        let on_ac = store.snapshot().power_source == Some(PowerSource::Ac);
+        let status = store.simulator().unwrap_or_default();
         let offline = !store.is_connected();
         let theme = cx.theme();
         let this = cx.weak_entity();

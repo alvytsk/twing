@@ -1,4 +1,4 @@
-//! Runs the simulator beside the UI and talks to it through channels only.
+//! The messages between the UI and a backend, and the simulator as a backend.
 
 use std::{future, time::Duration};
 
@@ -14,6 +14,8 @@ use twing_core::{BackendEvent, Command, OperationId, SimCommand, SimStatus, Simu
 #[derive(Clone, Copy, Debug)]
 pub enum Request {
     Command(OperationId, Command),
+    /// Look again at what was unavailable. Sent only when the user asks.
+    Refresh,
     Sim(SimCommand),
     /// Hidden windows need no battery updates; time is caught up when shown.
     SetVisible(bool),
@@ -57,7 +59,7 @@ pub async fn run(
             Some(Request::Command(id, command)) => events.extend(simulator.command(id, command)),
             Some(Request::Sim(command)) => events.extend(simulator.control(command)),
             Some(Request::SetVisible(value)) => visible = value,
-            None => {}
+            Some(Request::Refresh) | None => {}
         }
 
         let mut outgoing: Vec<_> = events.into_iter().map(Update::Backend).collect();

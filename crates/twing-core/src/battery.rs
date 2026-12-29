@@ -47,26 +47,23 @@ pub enum PowerSource {
 }
 
 /// Battery readings in whole units. `None` means the hardware reports no data.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Battery {
-    pub percent: u8,
-    pub status: ChargeStatus,
+    pub percent: Option<u8>,
+    pub status: Option<ChargeStatus>,
     pub power_mw: Option<u32>,
-    pub energy_now_mwh: u32,
-    pub energy_full_mwh: u32,
-    pub energy_design_mwh: u32,
+    pub energy_now_mwh: Option<u32>,
+    pub energy_full_mwh: Option<u32>,
+    pub energy_design_mwh: Option<u32>,
     pub cycles: Option<u32>,
 }
 
 impl Battery {
     /// Measured capacity relative to design. New batteries can exceed 100%.
     pub fn health_percent(&self) -> Option<u32> {
-        if self.energy_design_mwh == 0 {
-            return None;
-        }
-        let rounded = (u64::from(self.energy_full_mwh) * 100
-            + u64::from(self.energy_design_mwh) / 2)
-            / u64::from(self.energy_design_mwh);
+        let full = u64::from(self.energy_full_mwh?);
+        let design = u64::from(self.energy_design_mwh.filter(|design| *design != 0)?);
+        let rounded = (full * 100 + design / 2) / design;
         u32::try_from(rounded).ok()
     }
 }
@@ -81,26 +78,23 @@ pub struct ChargeLimit {
 mod tests {
     use super::*;
 
-    fn battery(full: u32, design: u32) -> Battery {
+    fn battery(full: u32, design: Option<u32>) -> Battery {
         Battery {
-            percent: 64,
-            status: ChargeStatus::Discharging,
-            power_mw: None,
-            energy_now_mwh: 0,
-            energy_full_mwh: full,
+            energy_full_mwh: Some(full),
             energy_design_mwh: design,
-            cycles: None,
+            ..Battery::default()
         }
     }
 
     #[test]
     fn bat_013_health_can_exceed_100_percent() {
-        assert_eq!(battery(71_934, 68_224).health_percent(), Some(105));
+        assert_eq!(battery(71_934, Some(68_224)).health_percent(), Some(105));
     }
 
     #[test]
     fn health_is_unknown_without_design_capacity() {
-        assert_eq!(battery(71_934, 0).health_percent(), None);
+        assert_eq!(battery(71_934, Some(0)).health_percent(), None);
+        assert_eq!(battery(71_934, None).health_percent(), None);
     }
 
     #[test]

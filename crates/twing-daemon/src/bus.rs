@@ -46,7 +46,11 @@ impl From<Failure> for Error {
                     OpError::InvalidValue(_) => Self::InvalidValue(text),
                     OpError::NotApplicable => Self::NotApplicable(text),
                     OpError::Busy => Self::Busy(text),
-                    OpError::WriteFailed => Self::WriteFailed(text),
+                    OpError::NotAuthorized => Self::NotAuthorized(text),
+                    OpError::Unavailable(_) => Self::Unavailable(text),
+                    OpError::WriteFailed | OpError::NoAnswer | OpError::Other(_) => {
+                        Self::WriteFailed(text)
+                    }
                     OpError::VerifyMismatch { .. } => Self::VerifyMismatch(text),
                 }
             }

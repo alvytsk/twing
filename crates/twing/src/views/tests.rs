@@ -1,13 +1,20 @@
 use std::time::Duration;
 
+use futures::channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use gpui::{
-    Entity, Focusable, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext,
-    WindowVisibility, px, size,
+    AppContext, Entity, Focusable, KeyUpEvent, Keystroke, Modifiers, TestAppContext,
+    VisualTestContext, WindowVisibility, px, size,
 };
-use twing_core::{ChargeLevel, ChargeStatus, PolicyState, SimCommand, Simulator, Snapshot};
+use twing_core::{
+    BackendEvent, Battery, ChargeLevel, ChargeStatus, PolicyState, SimCommand, Simulator, Snapshot,
+};
 
 use super::{Shell, bind_keys};
-use crate::{store::HardwareStore, theme::Theme};
+use crate::{
+    backend::{Request, Update},
+    store::HardwareStore,
+    theme::Theme,
+};
 
 const WRITE_TIME: Duration = Duration::from_millis(400);
 
@@ -26,11 +33,16 @@ struct Ui<'a> {
 
 impl<'a> Ui<'a> {
     fn open(simulator: Simulator, cx: &'a mut TestAppContext) -> Self {
+        let store = cx.new(|cx| HardwareStore::simulated(simulator, cx));
+        Self::with_store(store, cx)
+    }
+
+    fn with_store(store: Entity<HardwareStore>, cx: &'a mut TestAppContext) -> Self {
         cx.update(|cx| {
             Theme::install(cx);
             bind_keys(cx);
         });
-        let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(simulator, window, cx));
+        let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(store, window, cx));
         cx.simulate_resize(size(px(880.), px(900.)));
         let store = shell.read_with(cx, |shell, _| shell.store());
         Self { cx, shell, store }
@@ -88,7 +100,7 @@ impl<'a> Ui<'a> {
     }
 
     fn limit(&mut self) -> u8 {
-        self.snapshot().charge_limit.current.percent()
+        self.snapshot().limit().unwrap().percent()
     }
 }
 
@@ -164,11 +176,11 @@ fn acceptance_3_and_6_travel_charge_by_keyboard(cx: &mut TestAppContext) {
     for _ in 0..90 {
         ui.pass(Duration::from_secs(1));
     }
-    assert_eq!(ui.snapshot().battery.status, ChargeStatus::Full);
+    assert_eq!(ui.snapshot().battery.status, Some(ChargeStatus::Full));
 
     ui.activate(ADAPTER);
     ui.pass(WRITE_TIME);
-    assert_eq!(ui.snapshot().policy, PolicyState::Limited);
+    assert_eq!(ui.snapshot().policy(), Some(&PolicyState::Limited));
     assert_eq!(ui.limit(), 80);
 }
 
@@ -209,7 +221,7 @@ fn bat_012_full_charge_is_unavailable_without_a_limit(cx: &mut TestAppContext) {
     ui.keys("ctrl-2");
     ui.click("Full charge");
     ui.pass(WRITE_TIME);
-    assert_eq!(ui.snapshot().policy, PolicyState::Limited);
+    assert_eq!(ui.snapshot().policy(), Some(&PolicyState::Limited));
 }
 
 #[gpui::test]
@@ -236,7 +248,7 @@ fn perf_011_visibility_reaches_the_backend(cx: &mut TestAppContext) {
     assert_eq!(ui.snapshot().revision, before);
     ui.cx.simulate_visibility_change(WindowVisibility::Visible);
     ui.settle();
-    assert!(ui.snapshot().battery.percent < 64);
+    assert!(ui.snapshot().battery.percent.unwrap() < 64);
 }
 
 #[gpui::test]
@@ -247,4 +259,87 @@ fn stopped_backend_is_reported(cx: &mut TestAppContext) {
         .clone()
         .update(ui.cx, |store, _| store.stop_backend());
     assert!(ui.shows("Backend unavailable"));
+}
+
+/// Opens the window on a backend that only the test controls.
+fn open_real(
+    snapshot: Snapshot,
+    cx: &mut TestAppContext,
+) -> (Ui<'_>, UnboundedReceiver<Request>, UnboundedSender<Update>) {
+    let (channels_tx, mut channels) = mpsc::unbounded();
+    let store = cx.new(|cx| {
+        HardwareStore::new(snapshot, None, cx, |requests, updates| {
+            channels_tx.unbounded_send((requests, updates)).unwrap();
+            std::future::ready(())
+        })
+    });
+    let (requests, updates) = channels.try_recv().unwrap();
+    (Ui::with_store(store, cx), requests, updates)
+}
+
+fn real_at_80() -> Snapshot {
+    let mut snapshot = Simulator::new(80, level(80), true).snapshot().clone();
+    snapshot.capabilities.clear();
+    snapshot
+}
+
+#[gpui::test]
+fn app_001_real_mode_has_no_simulator(cx: &mut TestAppContext) {
+    let (mut ui, _requests, _updates) = open_real(real_at_80(), cx);
+    for screen in ["ctrl-1", "ctrl-2"] {
+        ui.keys(screen);
+        ui.keys("ctrl-j");
+        for name in ["Simulated hardware", "Simulator", "Drop limit"] {
+            assert!(!ui.shows(name), "{name}");
+        }
+    }
+    assert!(ui.shows("Charge limit 60%"));
+}
+
+#[gpui::test]
+fn app_003_a_missing_daemon_replaces_only_the_limit_controls(cx: &mut TestAppContext) {
+    const REASON: &str = "The charge limit cannot be changed: twingd is not running";
+    let mut snapshot = real_at_80();
+    let charge = std::mem::replace(&mut snapshot.charge, Err("twingd is not running".into()));
+    let (mut ui, mut requests, updates) = open_real(snapshot.clone(), cx);
+    ui.keys("ctrl-2");
+    assert!(ui.shows(REASON));
+    assert!(!ui.shows("Charge limit 60%"));
+    assert!(ui.shows("Battery level"));
+    while requests.try_recv().is_ok() {}
+    ui.click("Retry");
+    assert!(matches!(requests.try_recv(), Ok(Request::Refresh)));
+
+    snapshot.revision += 1;
+    snapshot.charge = charge;
+    updates
+        .unbounded_send(Update::Backend(BackendEvent::Snapshot(snapshot)))
+        .unwrap();
+    ui.settle();
+    assert!(!ui.shows(REASON));
+    assert!(ui.shows("Charge limit 60%"));
+}
+
+#[gpui::test]
+fn app_003_the_limit_works_without_battery_readings(cx: &mut TestAppContext) {
+    let mut snapshot = real_at_80();
+    snapshot.battery = Battery::default();
+    snapshot.power_source = None;
+    let (mut ui, mut requests, _updates) = open_real(snapshot, cx);
+    assert!(!ui.shows("Battery level"));
+    ui.keys("ctrl-2");
+    while requests.try_recv().is_ok() {}
+    ui.click("Charge limit 60%");
+    assert!(matches!(requests.try_recv(), Ok(Request::Command(..))));
+}
+
+#[gpui::test]
+fn app_003_a_warning_leaves_the_controls(cx: &mut TestAppContext) {
+    const WARNING: &str = "UPower also controls the charge limit";
+    let mut snapshot = real_at_80();
+    snapshot.charge.as_mut().unwrap().warning = Some(WARNING.into());
+    let (mut ui, _requests, _updates) = open_real(snapshot, cx);
+    ui.keys("ctrl-2");
+    assert!(ui.shows(WARNING));
+    assert!(ui.shows("Charge limit 60%"));
 }

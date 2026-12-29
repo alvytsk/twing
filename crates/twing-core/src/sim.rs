@@ -6,8 +6,9 @@
 use std::time::Duration;
 
 use crate::{
-    Availability, BackendEvent, Battery, Capability, ChargeLevel, ChargeLimit, ChargePolicy,
-    ChargeStatus, Command, Effects, Evidence, Feature, OpError, OperationId, PowerSource, Snapshot,
+    Availability, BackendEvent, Battery, Capability, ChargeControl, ChargeLevel, ChargeLimit,
+    ChargePolicy, ChargeStatus, Command, Effects, Evidence, Feature, OpError, OperationId,
+    PowerSource, Snapshot,
 };
 
 const QUANTUM_MS: u64 = 100;
@@ -90,8 +91,7 @@ impl Simulator {
             revision: 0,
             battery: battery(energy_uj, on_ac, limit),
             power_source: power_source(on_ac),
-            charge_limit: charge_limit(&policy),
-            policy: policy.state(),
+            charge: Ok(charge_control(&policy)),
             capabilities: capabilities(),
         };
         Self {
@@ -236,21 +236,15 @@ impl Simulator {
     fn refresh(&mut self, events: &mut Vec<BackendEvent>) {
         let battery = battery(self.energy_uj, self.on_ac, self.limit);
         let power_source = power_source(self.on_ac);
-        let state = self.policy.state();
-        let limit = self.policy.current();
+        let charge = Ok(charge_control(&self.policy));
         let last = &mut self.last;
-        if last.battery == battery
-            && last.power_source == power_source
-            && last.policy == state
-            && last.charge_limit.current == limit
-        {
+        if last.battery == battery && last.power_source == power_source && last.charge == charge {
             return;
         }
         last.revision += 1;
         last.battery = battery;
         last.power_source = power_source;
-        last.policy = state;
-        last.charge_limit.current = limit;
+        last.charge = charge;
         events.push(BackendEvent::Snapshot(last.clone()));
     }
 }
@@ -288,32 +282,36 @@ fn battery(energy_uj: u64, on_ac: bool, limit: ChargeLevel) -> Battery {
     let status = status(energy_uj, on_ac, limit);
     let mwh = u32::try_from(energy_uj / UJ_PER_MWH).unwrap_or(FULL_MWH);
     Battery {
-        percent: percent(energy_uj),
-        status,
+        percent: Some(percent(energy_uj)),
+        status: Some(status),
         power_mw: Some(match status {
             ChargeStatus::Charging => charge_power(energy_uj),
             ChargeStatus::Discharging => DISCHARGE_MW,
             ChargeStatus::NotCharging | ChargeStatus::Full => 0,
         }),
-        energy_now_mwh: mwh / ENERGY_STEP_MWH * ENERGY_STEP_MWH,
-        energy_full_mwh: FULL_MWH,
-        energy_design_mwh: DESIGN_MWH,
+        energy_now_mwh: Some(mwh / ENERGY_STEP_MWH * ENERGY_STEP_MWH),
+        energy_full_mwh: Some(FULL_MWH),
+        energy_design_mwh: Some(DESIGN_MWH),
         cycles: None,
     }
 }
 
-fn power_source(on_ac: bool) -> PowerSource {
-    if on_ac {
+fn power_source(on_ac: bool) -> Option<PowerSource> {
+    Some(if on_ac {
         PowerSource::Ac
     } else {
         PowerSource::Battery
-    }
+    })
 }
 
-fn charge_limit(policy: &ChargePolicy) -> ChargeLimit {
-    ChargeLimit {
-        current: policy.current(),
-        supported: policy.supported().to_vec(),
+fn charge_control(policy: &ChargePolicy) -> ChargeControl {
+    ChargeControl {
+        limit: ChargeLimit {
+            current: policy.current(),
+            supported: policy.supported().to_vec(),
+        },
+        policy: policy.state(),
+        warning: None,
     }
 }
 
@@ -373,24 +371,27 @@ mod tests {
         let mut sim = fast(64, 80, true);
         sim.advance(minutes(5));
         let battery = &sim.snapshot().battery;
-        assert_eq!(battery.percent, 80);
-        assert_eq!(battery.status, ChargeStatus::NotCharging);
+        assert_eq!(battery.percent, Some(80));
+        assert_eq!(battery.status, Some(ChargeStatus::NotCharging));
         assert_eq!(battery.power_mw, Some(0));
     }
 
     #[test]
     fn sim_002_battery_above_the_limit_does_not_charge() {
         let mut sim = fast(75, 60, true);
-        assert_eq!(sim.snapshot().battery.status, ChargeStatus::NotCharging);
+        assert_eq!(
+            sim.snapshot().battery.status,
+            Some(ChargeStatus::NotCharging)
+        );
         assert!(sim.advance(minutes(5)).is_empty());
-        assert_eq!(sim.snapshot().battery.percent, 75);
+        assert_eq!(sim.snapshot().battery.percent, Some(75));
     }
 
     #[test]
     fn discharge_stops_at_zero() {
         let mut sim = fast(1, 80, false);
         sim.advance(minutes(10));
-        assert_eq!(sim.snapshot().battery.percent, 0);
+        assert_eq!(sim.snapshot().battery.percent, Some(0));
         assert_eq!(sim.next_wakeup(), None);
     }
 
@@ -412,7 +413,7 @@ mod tests {
     fn bat_002_limit_changes_only_after_the_write() {
         let mut sim = Simulator::new(80, level(80), true);
         assert!(sim.command(OP, Command::SetLimit(level(60))).is_empty());
-        assert_eq!(sim.snapshot().charge_limit.current, level(80));
+        assert_eq!(sim.snapshot().limit(), Some(level(80)));
         let events = sim.advance(WRITE_TIME);
         assert!(
             matches!(
@@ -420,7 +421,7 @@ mod tests {
                 [
                     BackendEvent::Snapshot(snapshot),
                     BackendEvent::OperationFinished { id: OP, result: Ok(()) },
-                ] if snapshot.charge_limit.current == level(60)
+                ] if snapshot.limit() == Some(level(60))
             ),
             "{events:?}"
         );
@@ -441,7 +442,7 @@ mod tests {
         assert!(!sim.status().fail_next_write);
         let _ = sim.command(OP, Command::SetLimit(level(60)));
         sim.advance(WRITE_TIME);
-        assert_eq!(sim.snapshot().charge_limit.current, level(60));
+        assert_eq!(sim.snapshot().limit(), Some(level(60)));
     }
 
     #[test]
@@ -449,18 +450,18 @@ mod tests {
         let mut sim = fast(80, 80, true);
         let _ = sim.command(OP, Command::StartTopUp);
         sim.advance(minutes(5));
-        assert_eq!(sim.snapshot().battery.status, ChargeStatus::Full);
+        assert_eq!(sim.snapshot().battery.status, Some(ChargeStatus::Full));
         assert_eq!(
-            sim.snapshot().policy,
-            PolicyState::TopUp {
+            sim.snapshot().policy(),
+            Some(&PolicyState::TopUp {
                 restore: level(80),
                 phase: TopUpPhase::Active
-            }
+            })
         );
         let _ = sim.control(SimCommand::SetAc(false));
         sim.advance(WRITE_TIME);
-        assert_eq!(sim.snapshot().policy, PolicyState::Limited);
-        assert_eq!(sim.snapshot().charge_limit.current, level(80));
+        assert_eq!(sim.snapshot().policy(), Some(&PolicyState::Limited));
+        assert_eq!(sim.snapshot().limit(), Some(level(80)));
     }
 
     #[test]
@@ -469,17 +470,17 @@ mod tests {
         let _ = sim.command(OP, Command::StartTopUp);
         sim.advance(WRITE_TIME);
         let _ = sim.control(SimCommand::SetLimitExternally(level(70)));
-        assert_eq!(sim.snapshot().policy, PolicyState::Limited);
-        assert_eq!(sim.snapshot().charge_limit.current, level(70));
+        assert_eq!(sim.snapshot().policy(), Some(&PolicyState::Limited));
+        assert_eq!(sim.snapshot().limit(), Some(level(70)));
     }
 
     #[test]
     fn acceptance_5_lost_limit_returns() {
         let mut sim = Simulator::default();
         let _ = sim.control(SimCommand::DropLimit);
-        assert_eq!(sim.snapshot().charge_limit.current, ChargeLevel::FULL);
+        assert_eq!(sim.snapshot().limit(), Some(ChargeLevel::FULL));
         sim.advance(WRITE_TIME);
-        assert_eq!(sim.snapshot().charge_limit.current, level(80));
+        assert_eq!(sim.snapshot().limit(), Some(level(80)));
     }
 
     #[test]
@@ -499,7 +500,7 @@ mod tests {
 
     #[test]
     fn sim_006_levels_match_tm2424() {
-        let supported = &Simulator::default().last.charge_limit.supported;
+        let supported = &Simulator::default().last.charge.unwrap().limit.supported;
         let percents: Vec<_> = supported.iter().map(|l| l.percent()).collect();
         assert_eq!(percents, [40, 50, 60, 70, 80, 100]);
     }

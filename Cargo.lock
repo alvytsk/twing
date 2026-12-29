@@ -5454,7 +5454,9 @@ dependencies = [
  "gpui_renderer_wgpu",
  "tracing",
  "tracing-subscriber",
+ "twing-client",
  "twing-core",
+ "zbus 6.9.0",
 ]
 
 [[package]]
