@@ -2,13 +2,17 @@
 
 Status: Approved 2026-12-27
 
-## v0.1 workspace
+## Workspace
 
 ```
-crates/twing       GPUI binary: window, screens, components, store
-        | Command                 ^ Snapshot, OperationFinished
+crates/twing         GPUI binary: window, screens, components, store
+        | Command, Refresh        ^ Snapshot, OperationFinished
         v                         |
-crates/twing-core  domain types, capabilities, charge policy, simulator
+  simulator (--simulate)   or   laptop: twingd through twing-client, UPower
+crates/twing-client  calls, errors and state of the twingd D-Bus interface
+crates/twing-cli     twingctl, through twing-client
+crates/twing-daemon  twingd: policy, sysfs, Polkit
+crates/twing-core    domain types, capabilities, charge policy, simulator
 ```
 
 `twing-core` has no GPUI dependency and no clock of its own: time enters as input.
@@ -16,8 +20,8 @@ crates/twing-core  domain types, capabilities, charge policy, simulator
 | Added in | Crate | Reason |
 |---|---|---|
 | v0.2, exists | `twing-daemon` (`twingd`) | Policy, sysfs access and privileged writes behind D-Bus |
-| v0.2, exists | `twing-cli` (`twingctl`) | Charge limit from a terminal, the first D-Bus client |
-| v0.2 | `twing-client` | D-Bus client code, split out of `twing-cli` when the GUI needs it |
+| v0.2, exists | `twing-cli` (`twingctl`) | Charge limit from a terminal |
+| v0.2, exists | `twing-client` | The D-Bus client, shared by `twingctl` and the GUI |
 | v0.2, exists | `kernel/twing-mifs` (C, not a crate) | Firmware access with a standard ABI (ADR-0003) |
 | v0.3 | Session agent, form to be decided | niri, keys and brightness need the user session |
 
@@ -43,6 +47,8 @@ The UI and backend exchange messages (ADR-0002):
 - `Snapshot`: complete confirmed state with a revision number
 - `OperationFinished`: outcome for one operation ID
 
+The limit is either a complete `ChargeControl` or the reason why there is none. Battery values are optional one by one. The real backend reads the limit from `twingd` and the battery from UPower, follows their signals and never polls. It never replaces missing data with simulated data.
+
 Simulator controls (AC, failure injection, time speed) use a separate `SimCommand`, so they cannot leak into the product API.
 
 ## Capabilities
@@ -56,7 +62,7 @@ Capability
   source:       provider name
 ```
 
-v0.1 implements only the first three availability values. The others arrive with real hardware.
+Only the first three availability values exist so far, and only the simulator reports capabilities. On the real laptop a missing charge limit is described by its reason in the snapshot.
 
 ## State ownership in the UI
 
@@ -87,7 +93,7 @@ Limited(L) --start--> TopUp{restore: L} --AC removed--> Restoring --> Limited(L)
 
 ## Async execution
 
-The simulator runs in a GPUI background task using executor timers, so tests drive it with the virtual clock. A foreground task receives messages and updates the store. v0.1 needs no Tokio; the daemon runtime is decided in v0.2.
+The simulator runs in a GPUI background task using executor timers, so tests drive it with the virtual clock. A foreground task receives messages and updates the store. The real backend also runs as a background task; `zbus` brings its own small executor, so no crate needs Tokio.
 
 ## Ownership conflicts
 

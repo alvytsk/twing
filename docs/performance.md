@@ -8,6 +8,7 @@ Requirement PERF-012. Reference laptop: Xiaomi Book Pro 14 (TM2424), Intel Arc B
 |---|---|---|---|---|---|---|---|
 | 2026-12-27 | Empty window, debug | not measured | 10 ms in 20 s | 84 in 20 s | 121.7 MB | 83.4 MB | 23.4 MB |
 | 2026-12-27 | v0.1 UI, release | 82 to 107 ms | 10 ms in 30 s | 179 in 30 s | 82.2 MB | 43.9 MB | 17.7 MB |
+| 2026-12-29 | Real backend, release | not measured | 20 ms in 60 s | 269 in 60 s | 81.1 MB | 50.8 MB | 17.2 MB |
 
 The release binary is 40 MB. The release build took 112 s.
 
@@ -20,7 +21,7 @@ The two rows use different build profiles, so their difference is not the cost o
 - **Context switches:** voluntary and involuntary, summed over all threads from `/proc/PID/task/*/status`. This is an upper bound for wakeups, not a wakeup count.
 - **Memory:** `/proc/PID/smaps_rollup`. PSS divides shared pages between processes. GPU memory is not included.
 
-The window was visible on the Overview screen, with the simulator at 1× speed and no input.
+The window was visible on the Overview screen without input. The v0.1 rows used the simulator at 1× speed. The real backend ran on battery, without `twingd`; UPower reported battery changes every 30 s.
 
 ## Charge daemon (DMN-011)
 

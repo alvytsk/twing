@@ -73,7 +73,7 @@ fn screenshots() {
     }
 }
 
-fn capture(shot: &Shot, directory: &std::path::Path) {
+fn headless() -> HeadlessAppContext {
     let mut cx = HeadlessAppContext::with_platform(
         Arc::new(CosmicTextSystem::new("IBM Plex Sans")),
         Arc::new(Assets),
@@ -83,6 +83,11 @@ fn capture(shot: &Shot, directory: &std::path::Path) {
         Theme::install(cx);
         bind_keys(cx);
     });
+    cx
+}
+
+fn capture(shot: &Shot, directory: &std::path::Path) {
+    let mut cx = headless();
     let window = cx
         .open_window(size(px(shot.size.0), px(shot.size.1)), |window, cx| {
             let store =
@@ -122,4 +127,57 @@ fn capture(shot: &Shot, directory: &std::path::Path) {
         .unwrap()
         .save(directory.join(shot.name).with_extension("png"))
         .unwrap();
+}
+
+/// Shows this laptop. Reads UPower and `twingd` on the system bus, and changes
+/// nothing:
+///
+/// `TWING_SCREENSHOTS=/some/dir cargo test -p twing -- --ignored real_laptop`
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "reads the system bus; needs a GPU driver and an output directory"]
+fn real_laptop() {
+    let directory =
+        PathBuf::from(std::env::var_os("TWING_SCREENSHOTS").expect("TWING_SCREENSHOTS is not set"));
+    // The backend waits for the bus, which the virtual clock knows nothing of.
+    let (requests, request_rx) = futures::channel::mpsc::unbounded();
+    let (update_tx, mut updates) = futures::channel::mpsc::unbounded();
+    std::thread::spawn(move || {
+        futures::executor::block_on(crate::laptop::run(
+            zbus::connection::Builder::system,
+            request_rx,
+            update_tx,
+        ));
+    });
+    std::thread::sleep(Duration::from_secs(2));
+    let mut snapshot = crate::laptop::unknown();
+    while let Ok(crate::backend::Update::Backend(event)) = updates.try_recv() {
+        if let twing_core::BackendEvent::Snapshot(new) = event {
+            snapshot = new;
+        }
+    }
+    drop(requests);
+    println!("{snapshot:#?}");
+
+    let mut cx = headless();
+    let window = cx
+        .open_window(size(px(880.), px(620.)), |window, cx| {
+            let store = gpui::AppContext::new(cx, |cx| {
+                HardwareStore::new(snapshot, None, cx, |_, _| std::future::pending())
+            });
+            gpui::AppContext::new(cx, |cx| Shell::new(store, window, cx))
+        })
+        .unwrap();
+    for (key, name) in [("ctrl-1", "real-overview"), ("ctrl-2", "real-battery")] {
+        cx.update_window(window.into(), |_, window, cx| {
+            window.draw(cx).clear(cx);
+            window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
+            window.draw(cx).clear(cx);
+        })
+        .unwrap();
+        cx.capture_screenshot(window.into())
+            .unwrap()
+            .save(directory.join(name).with_extension("png"))
+            .unwrap();
+    }
 }
