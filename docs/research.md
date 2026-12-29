@@ -128,6 +128,8 @@ Mode sessions, 2026-12-28, same setup. The mode was set with `xicontrol` on AC b
 - Fedora uses [tuned-ppd](https://fedoraproject.org/wiki/Changes/TunedAsTheDefaultPowerProfileManagementDaemon) to serve the power-profiles-daemon D-Bus API.
 - [UPower](https://upower.freedesktop.org/docs/Device.html) can enable a preset threshold through `EnableChargeThreshold`. It becomes a second possible owner once the kernel exposes the attribute.
 
+- Observed on 2026-12-29: `platform_profile` was `low-power` on battery and `performance` with the charger connected, set by `tuned` (`throughput-performance`) from the DMS settings. The kernel passes such writes to every registered handler (ADR-0005).
+
 ## Dux Shell (Observed in the 2.2.1 source)
 
 [Repository](https://github.com/duxlabs-dev/dux-shell), MIT.

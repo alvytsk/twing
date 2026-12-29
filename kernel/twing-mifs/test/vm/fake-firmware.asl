@@ -21,13 +21,25 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
         Name (FRST, 0)      /* resets to 100% rejected */
         Name (FRDF, 0)      /* limit reads rejected */
         Name (FACP, 1)      /* AC connected */
+        /* Performance mode */
+        Name (FMLG, 0)      /* mode writes, two hex digits each: the code */
+        Name (FMNX, 9)      /* the mode that takes effect after FMWT reads */
+        Name (FMWT, 0)
+        Name (FMDL, 0)      /* reads that still return the old mode after a write */
+        Name (FMRJ, 0)      /* next writes rejected */
+        Name (FMIG, 0)      /* next writes echoed but ignored */
+        Name (FMRD, 0)      /* next reads rejected */
 
         Method (FSET, 2, Serialized)
         {
             Switch (ToInteger (Arg0))
             {
                 Case (0) { FLIM = Arg1 }
-                Case (1) { FMOD = Arg1 }
+                Case (1)
+                {
+                    FMOD = Arg1
+                    FMWT = 0
+                }
                 Case (2) { FLOG = Arg1 }
                 Case (3) { FBAD = Arg1 }
                 Case (4) { FGAP = Arg1 }
@@ -40,6 +52,11 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
                     FACP = Arg1
                     Notify (ADP1, 0x80)
                 }
+                Case (10) { FMLG = Arg1 }
+                Case (11) { FMDL = Arg1 }
+                Case (12) { FMRJ = Arg1 }
+                Case (13) { FMIG = Arg1 }
+                Case (14) { FMRD = Arg1 }
             }
             Return (0)
         }
@@ -58,7 +75,7 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
             Method (WMAA, 3, Serialized)
             {
                 Name (OUTB, Buffer (32) {})
-                Name (SUMB, 0)
+                Name (RESB, Buffer (32) {})
                 Local7 = Buffer (32) {}
                 OUTB = Local7
 
@@ -68,17 +85,15 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
                     Return (OUTB)
                 }
 
-                /* Bytes 1, 3, 4 and 6 are checked below; the rest must be 0. */
-                SUMB = 0
-                Local0 = 0
-                While (Local0 < 32)
-                {
-                    If (Local0 != 1 && Local0 != 3 && Local0 != 4 && Local0 != 6)
-                    {
-                        SUMB += DerefOf (Arg2 [Local0])
-                    }
-                    Local0++
-                }
+                /*
+                 * Bytes 1, 3, 4 and 6 are checked below; the rest must be 0.
+                 * One comparison, because a loop takes 0.5 s on a debug kernel.
+                 */
+                RESB = Arg2
+                RESB [1] = 0
+                RESB [3] = 0
+                RESB [4] = 0
+                RESB [6] = 0
                 Local1 = DerefOf (Arg2 [1])
                 Local3 = DerefOf (Arg2 [3])
                 Local4 = DerefOf (Arg2 [4])
@@ -88,7 +103,7 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
                 OUTB [4] = Local4
                 Sleep (2)
 
-                If (Arg1 != 1 || SUMB != 0)
+                If (Arg1 != 1 || RESB != Buffer (32) {})
                 {
                     FBAD++
                     OUTB [1] = 0xE0
@@ -99,6 +114,20 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
                 {
                     If (Local3 == 0x08 && Local4 == 0)
                     {
+                        If (FMRD > 0)
+                        {
+                            FMRD--
+                            OUTB [1] = 0xE0
+                            Return (OUTB)
+                        }
+                        If (FMWT > 0)
+                        {
+                            FMWT--
+                            If (FMWT == 0)
+                            {
+                                FMOD = FMNX
+                            }
+                        }
                         OUTB [4] = FMOD
                         Return (OUTB)
                     }
@@ -118,6 +147,33 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
                         OUTB [6] = 100
                         Return (OUTB)
                     }
+                }
+
+                If (Local1 == 0xFB && Local3 == 0x08 && Local6 == 0 &&
+                    (Local4 >= 2 && Local4 <= 4 || Local4 == 9 || Local4 == 10))
+                {
+                    /* Whether byte 3 of this reply is an echo is not known. */
+                    OUTB [3] = 0
+                    FMLG = (FMLG << 8) | Local4
+                    If (FMRJ > 0)
+                    {
+                        FMRJ--
+                        OUTB [1] = 0xE0
+                        Return (OUTB)
+                    }
+                    If (FMIG > 0)
+                    {
+                        FMIG--
+                        Return (OUTB)
+                    }
+                    If (FMDL > 0)
+                    {
+                        FMNX = Local4
+                        FMWT = FMDL + 1
+                        Return (OUTB)
+                    }
+                    FMOD = Local4
+                    Return (OUTB)
                 }
 
                 If (Local1 == 0xFB && Local3 == 0x10 && Local4 == 0x02)

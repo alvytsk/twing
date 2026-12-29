@@ -72,6 +72,14 @@ A code outside the table reads as "no data available". The raw code stays in deb
 - VM with the debug kernel: the fake firmware gains mode writes, delayed changes, and refusals with an echoed code. It fails on any unknown command. This is **not** hardware verification.
 - Laptop: supervised session. Each mode is set on AC and on battery, then read after 5 s and 60 s. Full speed comes last. CPU package power under the same short load is recorded, because a readback does not prove that a mode has an effect.
 
+## VM results (tasks 3.1 to 3.4, 2026-12-29)
+
+`test/vm/run.sh` with the Fedora 7.3.11 debug kernel: 99 checks passed, without KASAN, lockdep or kmemleak reports. The daemon's VM test also passed with this driver. This is **not** hardware verification.
+
+- Two deliberately broken copies failed the test: one with a stray byte in the mode request, one that reports success without reading the mode back.
+- The build has no warnings and `sparse` reports nothing. `checkpatch` has two known findings, explained in the driver's README.
+- The fake firmware now compares unused request bytes at once instead of in a loop. A call took about 0.5 s before, mostly in the ACPI interpreter of the debug kernel.
+
 ## Risks / Trade-offs
 
 - [A mode raises heat or fan noise] → These are the vendor's modes, and the firmware keeps its thermal control. The session returns to Auto after each step and at the end.

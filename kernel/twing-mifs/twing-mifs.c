@@ -2,8 +2,9 @@
 /*
  * MIFS firmware driver for the Xiaomi Book Pro 14 (TM2424).
  *
- * Reports and sets the charge limit through the battery, and reports raw
- * diagnostic values through debugfs. It changes no other firmware setting.
+ * Reports and sets the charge limit through the battery and the performance mode
+ * through its own files, and reports raw diagnostic values through debugfs. It
+ * changes no other firmware setting.
  */
 #include <linux/cleanup.h>
 #include <linux/debugfs.h>
@@ -15,6 +16,7 @@
 #include <linux/power_supply.h>
 #include <linux/seq_file.h>
 #include <linux/slab.h>
+#include <linux/sysfs.h>
 #include <linux/wmi.h>
 
 #include <acpi/battery.h>
@@ -25,6 +27,8 @@
 #define MIFS_INSTANCE		0
 #define MIFS_METHOD		1
 #define MIFS_RESET_DELAY_MS	80
+#define MIFS_MODE_POLL_MS	50
+#define MIFS_MODE_TIMEOUT_MS	500
 
 struct twing_mifs {
 	struct wmi_device *wdev;
@@ -91,7 +95,7 @@ static int twing_mifs_write_limit(struct twing_mifs *mifs, int level)
 	if (ret)
 		return ret;
 
-	ret = mifs_check_limit_reply(out.data, out.length);
+	ret = mifs_check_write_reply(out.data, out.length);
 	if (ret)
 		dev_warn(&mifs->wdev->dev, "limit %d%% rejected, reply %*ph\n", level,
 			 (int)min_t(size_t, out.length, 8), out.data);
@@ -232,6 +236,111 @@ static int twing_mifs_remove_battery(struct power_supply *battery,
 	return 0;
 }
 
+/* Performance mode */
+
+/*
+ * Sends one write and waits until the firmware reports the mode. Not repeated:
+ * a refusal is a normal answer, for example on battery.
+ */
+static int twing_mifs_set_mode(struct twing_mifs *mifs, u8 code)
+{
+	u8 request[MIFS_BUFFER_SIZE] __aligned(8);
+	struct wmi_buffer out;
+	int waited = 0;
+	int ret;
+
+	ret = mifs_build_mode_request(code, request);
+	if (ret)
+		return ret;
+
+	guard(mutex)(&mifs->lock);
+
+	ret = twing_mifs_read_locked(mifs, MIFS_READ_PERFORMANCE_MODE);
+	if (ret < 0)
+		return ret;
+	if (ret == code)
+		return 0;
+
+	ret = twing_mifs_call(mifs, request, &out);
+	if (ret)
+		return ret;
+
+	ret = mifs_check_write_reply(out.data, out.length);
+	if (ret)
+		dev_info(&mifs->wdev->dev, "mode 0x%02x rejected, reply %*ph\n", code,
+			 (int)min_t(size_t, out.length, 8), out.data);
+	kfree(out.data);
+	if (ret)
+		return ret;
+
+	/* The reply echoes the code even if the firmware keeps the old mode. */
+	for (;;) {
+		ret = twing_mifs_read_locked(mifs, MIFS_READ_PERFORMANCE_MODE);
+		if (ret == code)
+			return 0;
+		if (waited >= MIFS_MODE_TIMEOUT_MS)
+			break;
+		msleep(MIFS_MODE_POLL_MS);
+		waited += MIFS_MODE_POLL_MS;
+	}
+
+	dev_info(&mifs->wdev->dev, "mode 0x%02x not applied, last read %d\n", code, ret);
+	return -EIO;
+}
+
+static ssize_t performance_mode_show(struct device *dev, struct device_attribute *attr,
+				     char *buf)
+{
+	const char *name;
+	int ret;
+
+	ret = twing_mifs_read(dev_get_drvdata(dev), MIFS_READ_PERFORMANCE_MODE);
+	if (ret < 0)
+		return ret;
+
+	name = mifs_mode_name(ret);
+	if (!name)
+		return -ENODATA;
+
+	return sysfs_emit(buf, "%s\n", name);
+}
+
+static ssize_t performance_mode_store(struct device *dev, struct device_attribute *attr,
+				      const char *buf, size_t count)
+{
+	int ret;
+
+	for (size_t i = 0; i < MIFS_MODE_COUNT; i++) {
+		if (sysfs_streq(buf, mifs_modes[i].name)) {
+			ret = twing_mifs_set_mode(dev_get_drvdata(dev), mifs_modes[i].code);
+			return ret ?: count;
+		}
+	}
+
+	return -EINVAL;
+}
+static DEVICE_ATTR_RW(performance_mode);
+
+static ssize_t performance_mode_choices_show(struct device *dev,
+					     struct device_attribute *attr, char *buf)
+{
+	int length = 0;
+
+	for (size_t i = 0; i < MIFS_MODE_COUNT; i++)
+		length += sysfs_emit_at(buf, length, "%s%s", i ? " " : "", mifs_modes[i].name);
+
+	return length + sysfs_emit_at(buf, length, "\n");
+}
+static DEVICE_ATTR_RO(performance_mode_choices);
+
+/* Added by the driver core after probe and removed before unbinding. */
+static struct attribute *twing_mifs_attrs[] = {
+	&dev_attr_performance_mode.attr,
+	&dev_attr_performance_mode_choices.attr,
+	NULL
+};
+ATTRIBUTE_GROUPS(twing_mifs);
+
 /* Diagnostics */
 
 static int twing_mifs_show(struct seq_file *m, enum mifs_read read, const char *format)
@@ -245,11 +354,11 @@ static int twing_mifs_show(struct seq_file *m, enum mifs_read read, const char *
 	return 0;
 }
 
-static int performance_mode_show(struct seq_file *m, void *unused)
+static int raw_mode_show(struct seq_file *m, void *unused)
 {
 	return twing_mifs_show(m, MIFS_READ_PERFORMANCE_MODE, "0x%02x\n");
 }
-DEFINE_SHOW_ATTRIBUTE(performance_mode);
+DEFINE_SHOW_ATTRIBUTE(raw_mode);
 
 static int charge_limit_code_show(struct seq_file *m, void *unused)
 {
@@ -272,7 +381,7 @@ static int twing_mifs_add_debugfs(struct twing_mifs *mifs)
 {
 	struct dentry *directory = debugfs_create_dir("twing-mifs", NULL);
 
-	debugfs_create_file("performance_mode", 0400, directory, mifs, &performance_mode_fops);
+	debugfs_create_file("performance_mode", 0400, directory, mifs, &raw_mode_fops);
 	debugfs_create_file("charge_limit_code", 0400, directory, mifs, &charge_limit_code_fops);
 	debugfs_create_file("adapter_watts", 0400, directory, mifs, &adapter_watts_fops);
 
@@ -293,6 +402,7 @@ static int twing_mifs_probe(struct wmi_device *wdev, const void *context)
 		return -ENOMEM;
 
 	mifs->wdev = wdev;
+	dev_set_drvdata(dev, mifs);
 	ret = devm_mutex_init(dev, &mifs->lock);
 	if (ret)
 		return ret;
@@ -333,6 +443,7 @@ static const struct dmi_system_id twing_mifs_boards[] = {
 static struct wmi_driver twing_mifs_driver = {
 	.driver = {
 		.name = "twing-mifs",
+		.dev_groups = twing_mifs_groups,
 	},
 	.id_table = twing_mifs_ids,
 	.no_singleton = true,

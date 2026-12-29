@@ -1,12 +1,14 @@
 # twing-mifs
 
-Kernel driver for the MIFS firmware interface of the Xiaomi Book Pro 14 (TM2424). It sends three known firmware reads and one write, the charge limit.
+Kernel driver for the MIFS firmware interface of the Xiaomi Book Pro 14 (TM2424). It sends three known firmware reads and two writes, the charge limit and the performance mode.
 
 License: GPL-2.0-only ([ADR-0004](../../docs/adr/0004-licensing.md)). Do not copy code from XiControl, xicontrol-linux or `xiaomi_mifs`.
 
 | File | Access | Content |
 |---|---|---|
 | `/sys/class/power_supply/BAT0/charge_control_end_threshold` | all users read, root writes | Limit in percent; "no data available" if unknown or unreadable |
+| `performance_mode` in `/sys/bus/wmi/devices/B60BFB48-3E5B-49E4-A0E9-8CFFE1B3434B-*/` | all users read, root writes | Mode name; "no data available" if unknown |
+| `performance_mode_choices` in the same directory | all users, read-only | Names the driver accepts |
 | `/sys/kernel/debug/twing-mifs/performance_mode` | root, read-only | Raw mode code |
 | `/sys/kernel/debug/twing-mifs/charge_limit_code` | root, read-only | Raw limit code |
 | `/sys/kernel/debug/twing-mifs/adapter_watts` | root, read-only | Watts; 0 means none or not USB PD |
@@ -21,6 +23,14 @@ Each change first resets the limit to 100% and is then read back. If it fails tw
 
 After a shutdown the firmware may report 100% while it still enforces a lower limit, according to XiControl. Writing 100 is therefore always sent.
 
+## Performance mode
+
+The modes are `eco`, `quiet`, `auto`, `turbo` and `full-speed`. The driver sends one write and waits up to about half a second until the firmware reports the new mode. Otherwise the write fails and the file shows the mode in effect. The firmware may refuse some modes on battery, and it can change the mode by itself later.
+
+The driver registers no `platform_profile`, so `tuned` and desktop power profiles neither see nor change this mode ([ADR-0005](../../docs/adr/0005-separate-performance-modes.md)).
+
+Setting a mode has **not** been tried on the laptop yet, only against fake firmware.
+
 ## Build and check
 
 ```sh
@@ -30,9 +40,9 @@ make sparse       # needs sparse
 make checkpatch
 ```
 
-checkpatch reports one known finding: the `uint8_t` typedef in `protocol.h`, which exists only for the host tests.
+checkpatch reports two known findings in `protocol.h`: the `uint8_t` typedef and the missing `ARRAY_SIZE`. Both exist only for the host tests, which have no kernel headers.
 
-`test/vm/run.sh ROOT` tests the driver in two VMs against fake firmware and takes under a minute. `ROOT` holds unpacked Fedora packages, listed in the script; nothing is installed or loaded on the host.
+`test/vm/run.sh ROOT` tests the driver in three VMs against fake firmware and takes under a minute. `ROOT` holds unpacked Fedora packages, listed in the script; nothing is installed or loaded on the host.
 
 ## Test session
 
