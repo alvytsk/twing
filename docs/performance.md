@@ -22,6 +22,16 @@ The two rows use different build profiles, so their difference is not the cost o
 
 The window was visible on the Overview screen, with the simulator at 1× speed and no input.
 
+## Charge daemon (DMN-011)
+
+Release `twingd` as a systemd service with the real driver, on battery, screen on, 2026-12-29:
+
+| Duration | CPU | Context switches | RSS | Private anonymous |
+|---|---|---|---|---|
+| 600 s | 10 ms (one clock tick) | 50, all threads | 5.6 MB | 0.5 MB |
+
+The kernel sent battery events during this time, so this is not the "no events" scenario of DMN-011. In a separate 100 s check, the event thread woke once, together with the only `power_supply` event from the kernel. On a private bus without events, the daemon made 2 context switches and used no CPU ticks in 30 s.
+
 ## Not measured
 
 Cold start, frame time, power draw, a hidden window on real hardware, and long runs.

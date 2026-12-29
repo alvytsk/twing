@@ -20,6 +20,7 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
         Name (FIGN, 0)      /* writes below 100% accepted but ignored */
         Name (FRST, 0)      /* resets to 100% rejected */
         Name (FRDF, 0)      /* limit reads rejected */
+        Name (FACP, 1)      /* AC connected */
 
         Method (FSET, 2, Serialized)
         {
@@ -34,6 +35,11 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
                 Case (6) { FIGN = Arg1 }
                 Case (7) { FRST = Arg1 }
                 Case (8) { FRDF = Arg1 }
+                Case (9)
+                {
+                    FACP = Arg1
+                    Notify (ADP1, 0x80)
+                }
             }
             Return (0)
         }
@@ -155,6 +161,14 @@ DefinitionBlock ("", "SSDT", 2, "TWING", "FAKEMIFS", 1)
                 OUTB [1] = 0xE0
                 Return (OUTB)
             }
+        }
+
+        Device (ADP1)
+        {
+            Name (_HID, "ACPI0003")
+            Name (_PCL, Package () { \_SB })
+            Method (_PSR) { Return (FACP) }
+            Method (_STA) { Return (0x0F) }
         }
 
         Device (BAT0)

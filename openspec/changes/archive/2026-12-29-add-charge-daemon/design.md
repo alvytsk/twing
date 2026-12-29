@@ -106,6 +106,52 @@ Kernel events contain the battery's serial number, so the daemon must not log th
 - VM: the daemon with the driver and the fake firmware from `kernel/twing-mifs/test/vm`.
 - Laptop: supervised session with the driver loaded by hand.
 
+## Service files and VM (tasks 4.1 and 4.3, 2026-12-29)
+
+`systemd-analyze security` gives the unit 1.4 (lower is better; UPower has 2.4). What remains: it runs as root, uses Unix and netlink sockets in the host's network namespace, and `/sys` is not read-only.
+
+`crates/twing-daemon/vm/run.sh` runs the service with the real systemd, D-Bus, Polkit and logind, the real driver and the fake firmware. This is **not** hardware verification. It covers boot with a remembered limit while the firmware reports 100%, authorization, the travel flow, restarts, a failed restore, a limit lost during sleep, and a missing driver.
+
+- Sleep only freezes processes there, because the shared `/usr` does not survive suspending devices.
+- Polkit allows programs that run inside the active session. Another process of the same user outside the session was denied.
+
+## Security review (task 4.2, 2026-12-29)
+
+Reviewed: the daemon source, unit, D-Bus policy and Polkit action, by their author (Claude). An independent review is still advisable before packaging.
+
+| Topic | Result |
+|---|---|
+| Authorization | First step of all four methods; denied if Polkit fails or the caller has no name. Tested for each method |
+| Caller identity | Unique bus name, set by the bus and never reused |
+| Input | One byte, checked against the known levels. No paths or text from clients |
+| Bus name | Only root can own it |
+| Kernel events | Only root can send them; the content only triggers a new reading and is never logged |
+| Fake sleep or UPower messages | Can only trigger a new reading or a warning |
+| State file | Private directory, replaced atomically, strict format, damaged files ignored |
+| Privileges | No capabilities, no devices, system calls restricted |
+
+Accepted risks:
+
+- An authorized user can change the limit in a loop. Every change is a firmware write, and its effect on wear is unknown. The kernel driver and `xiaomi_mifs` have the same property.
+- Any program in the active session can change the limit without a password, as decided.
+
+## Hardware session (tasks 5.1 to 5.3, 2026-12-29)
+
+Release `twingd` on the TM2424 with `twing-mifs` loaded by hand and a 65 W charger. "Limit" is what the driver read back from the firmware; charging up to the limit was not observed.
+
+| Step | Result |
+|---|---|
+| First start | Adopted 60%, the limit already set |
+| Set 70, then 60, as the ordinary user | Applied without a password |
+| Set 90 | Refused, limit unchanged |
+| Full charge, then unplug | 100%, then 60% restored by the daemon |
+| Suspend for 1 min 48 s on battery | 60% after resume |
+| Restart of the service | Remembered 60% applied |
+| Idle for 10 minutes | 10 ms of CPU, see `docs/performance.md` |
+| Rollback | `xiaomi_mifs` bound, its service enabled, limit 60%, mode Auto before the driver swap, no daemon files left |
+
+No kernel warnings from the driver and no daemon errors. Not covered: a reboot with the service installed, a limit lost during sleep, and reaching 100% in full charge mode.
+
 ## Risks / Trade-offs
 
 - [A bug in a root service] → No client-supplied paths or raw values, no capabilities, security review before the hardware session.

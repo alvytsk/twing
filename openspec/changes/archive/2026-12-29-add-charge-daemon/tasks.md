@@ -14,7 +14,7 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 ## 3. Daemon
 
-- [ ] 3.1 Create the crate; verify the Windows job still builds the workspace
+- [x] 3.1 Create the crate; verify the Windows job still builds the workspace
 - [x] 3.2 Read and write the limit and AC under a configurable root; verify with a temporary directory, including missing and unreadable files (DMN-008, DMN-009)
 - [x] 3.3 Store the state atomically; verify first start, damaged file, unknown version and an interrupted write (DMN-001 to DMN-003)
 - [x] 3.4 Connect power and sleep events to the policy; verify unplugging, resume, a lost limit and an external change (DMN-004, DMN-005)
@@ -24,12 +24,12 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 ## 4. Service
 
-- [ ] 4.1 Write the systemd unit, D-Bus policy and Polkit action; verify with their own checkers and record the `systemd-analyze security` result (DMN-012)
-- [ ] 4.2 Security review of the daemon and its files; verify every finding is fixed or recorded
-- [ ] 4.3 Run daemon, driver and fake firmware together in the VM; verify travel, restart, reboot and a failed restore
+- [x] 4.1 Write the systemd unit, D-Bus policy and Polkit action; verify with their own checkers and record the `systemd-analyze security` result (DMN-012)
+- [x] 4.2 Security review of the daemon and its files; verify every finding is fixed or recorded
+- [x] 4.3 Run daemon, driver and fake firmware together in the VM; verify travel, restart, reboot and a failed restore
 
 ## 5. Hardware session
 
-- [ ] 5.1 **[approval]** Run the daemon with the driver loaded by hand; verify a limit change, the travel flow, resume, and a restart of the daemon
-- [ ] 5.2 Measure idle CPU time and wakeups over 10 minutes; verify the result is recorded in `docs/performance.md` (DMN-011)
-- [ ] 5.3 **[approval]** Roll back; verify the original driver, service, limit and mode
+- [x] 5.1 **[approval]** Run the daemon with the driver loaded by hand; verify a limit change, the travel flow, resume, and a restart of the daemon
+- [x] 5.2 Measure idle CPU time and wakeups over 10 minutes; verify the result is recorded in `docs/performance.md` (DMN-011)
+- [x] 5.3 **[approval]** Roll back; verify the original driver, service, limit and mode
