@@ -18,11 +18,11 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 - [x] 3.1 Read the battery and power source from a fake UPower; verify device selection, missing values and signals (APP-002)
 - [x] 3.2 Send commands to a fake daemon; verify order of snapshot and result, refusal, denial and no answer (APP-004)
 - [x] 3.3 Verify that a hidden window ignores battery updates and catches up (APP-006)
-- [ ] 3.4 Add `--simulate`; verify that badge and panel exist only there, and that the Windows job passes (APP-001)
+- [x] 3.4 Add `--simulate`; verify that badge and panel exist only there, and that the Windows job passes (APP-001)
 
 ## 4. Verification
 
 - [x] 4.1 Run the app on the laptop without `twingd`; verify battery values against UPower and the reason for the missing limit (APP-002, APP-003)
-- [ ] 4.2 **[approval]** Supervised session with `twingd`: change the limit, full charge, unplug, change with `twingctl`, stop the daemon; then roll back (APP-004, APP-005)
+- [x] 4.2 **[approval]** Supervised session with `twingd`: change the limit, full charge, unplug, change with `twingctl`, stop the daemon; then roll back (APP-004, APP-005)
 - [x] 4.3 Measure idle CPU and wakeups on battery; record them in `docs/performance.md` (APP-006)
 - [x] 4.4 Update `docs/architecture.md` and `README.md`; verify they match the code
