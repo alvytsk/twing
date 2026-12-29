@@ -73,6 +73,20 @@ A write normally takes about 200 ms, so 10 s means that something is wrong. `twi
 - End-to-end tests run the real program against a private bus, set through `DBUS_SYSTEM_BUS_ADDRESS`, with a fake service. No test touches the system bus.
 - VM: the existing daemon test uses `twingctl` for part of its steps. This catches differences between the fake service and the real daemon.
 
+### Hardware session, 2026-12-29
+
+TM2424, 65 W charger, battery at 44–45%, release build, ordinary user in the active session, with `twingd` and `twing-mifs` installed temporarily:
+
+| Command | Result |
+|---|---|
+| `status` | 60%, normal |
+| `set 70`, `set 60` | Confirmed, no password asked |
+| `set 90` | Refused, with the supported levels |
+| `full` | 100%, returns to 60% when AC is disconnected |
+| `cancel` | 60%, normal |
+
+After the rollback `xiaomi_mifs` was bound, its service enabled and the limit 60. `retry` and failures other than an unsupported level were tested only in the VM and against the fake service.
+
 ## Risks / Trade-offs
 
 - [The fake service differs from the daemon] → The VM test uses both real programs.

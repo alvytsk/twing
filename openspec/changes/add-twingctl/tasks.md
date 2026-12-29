@@ -14,4 +14,4 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 - [x] 2.1 Use `twingctl` in the daemon's VM test; verify set, full charge, cancel, retry and a denied caller (CTL-002, CTL-004, CTL-005)
 - [x] 2.2 Update `docs/architecture.md`; verify it matches the crates that exist
-- [ ] 2.3 **[approval]** Use `twingctl` on the laptop in a supervised session; verify set, full charge, cancel and status, then roll back
+- [x] 2.3 **[approval]** Use `twingctl` on the laptop in a supervised session; verify set, full charge, cancel and status, then roll back
