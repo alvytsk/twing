@@ -30,6 +30,6 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 ## 5. Hardware session
 
-- [ ] 5.1 **[approval]** Run the daemon with the driver loaded by hand; verify a limit change, the travel flow, resume, and a restart of the daemon
-- [ ] 5.2 Measure idle CPU time and wakeups over 10 minutes; verify the result is recorded in `docs/performance.md` (DMN-011)
-- [ ] 5.3 **[approval]** Roll back; verify the original driver, service, limit and mode
+- [x] 5.1 **[approval]** Run the daemon with the driver loaded by hand; verify a limit change, the travel flow, resume, and a restart of the daemon
+- [x] 5.2 Measure idle CPU time and wakeups over 10 minutes; verify the result is recorded in `docs/performance.md` (DMN-011)
+- [x] 5.3 **[approval]** Roll back; verify the original driver, service, limit and mode

@@ -135,6 +135,23 @@ Accepted risks:
 - An authorized user can change the limit in a loop. Every change is a firmware write, and its effect on wear is unknown. The kernel driver and `xiaomi_mifs` have the same property.
 - Any program in the active session can change the limit without a password, as decided.
 
+## Hardware session (tasks 5.1 to 5.3, 2026-12-29)
+
+Release `twingd` on the TM2424 with `twing-mifs` loaded by hand and a 65 W charger. "Limit" is what the driver read back from the firmware; charging up to the limit was not observed.
+
+| Step | Result |
+|---|---|
+| First start | Adopted 60%, the limit already set |
+| Set 70, then 60, as the ordinary user | Applied without a password |
+| Set 90 | Refused, limit unchanged |
+| Full charge, then unplug | 100%, then 60% restored by the daemon |
+| Suspend for 1 min 48 s on battery | 60% after resume |
+| Restart of the service | Remembered 60% applied |
+| Idle for 10 minutes | 10 ms of CPU, see `docs/performance.md` |
+| Rollback | `xiaomi_mifs` bound, its service enabled, limit 60%, mode Auto before the driver swap, no daemon files left |
+
+No kernel warnings from the driver and no daemon errors. Not covered: a reboot with the service installed, a limit lost during sleep, and reaching 100% in full charge mode.
+
 ## Risks / Trade-offs
 
 - [A bug in a root service] → No client-supplied paths or raw values, no capabilities, security review before the hardware session.
