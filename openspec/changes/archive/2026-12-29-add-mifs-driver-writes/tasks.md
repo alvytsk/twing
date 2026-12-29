@@ -7,7 +7,8 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 - [x] 1.1 Archive `add-mifs-driver-readonly`; verify `openspec/specs/mifs-driver` exists
 - [x] 1.2 **[approval]** With the read-only driver, sleep for more than an hour, and connect and disconnect the charger during sleep; verify the limit code and battery percentage are recorded in `docs/research.md` and the choice of who restores the limit is settled in `design.md`
 - [x] 1.3 Check in the 7.3 kernel source which locks are held around an extension's setter; verify the finding is recorded in `design.md`
-- [ ] 1.4 **[approval]** (does not block the code) With the restore service disabled and the battery at its limit, shut down for at least an hour on AC; verify the limit code and battery percentage before and after are recorded in `docs/research.md`
+
+Task 1.4, a shutdown for an hour on AC, moved to `add-mifs-driver-modes` (task 4.6) on 2026-12-29.
 
 ## 2. Protocol
 

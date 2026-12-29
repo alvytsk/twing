@@ -1,6 +1,6 @@
 # ADR-0005: Firmware modes separate from platform_profile
 
-Status: Proposed 2026-12-29. Changes ADR-0003.
+Status: Accepted 2026-12-29. Changes [ADR-0003](0003-own-kernel-driver.md).
 
 **Context.** ADR-0003 planned to expose firmware modes through `platform_profile`. The kernel passes a write to the shared profile file to every handler, and `tuned` writes that file. On the reference laptop, connecting the charger would then select Turbo and overwrite the user's mode.
 

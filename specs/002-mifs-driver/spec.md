@@ -1,6 +1,6 @@
 # 002: MIFS driver
 
-Status: Draft. The read-only half is done (`openspec/specs/mifs-driver`). Charge limit writes are approved in `openspec/changes/add-mifs-driver-writes`; modes follow in a later change.
+Status: Draft. The read-only half is done (`openspec/specs/mifs-driver`). Charge limit writes are done as well; performance modes in `openspec/changes/add-mifs-driver-modes`.
 
 ## Problem
 
@@ -26,13 +26,13 @@ WMI method GUID `B60BFB48-3E5B-49E4-A0E9-8CFFE1B3434B`, instance 0, method 1, 32
 
 Charge codes: 0 = 100%, 1 = 80%, 5 = 70%, 6 = 60%, 7 = 50%, 8 = 40%.
 
-| Mode | Code | `platform_profile` |
+| Mode | Code | Name in `performance_mode` |
 |---|---|---|
-| Eco | `0x0A` | `low-power` |
+| Eco | `0x0A` | `eco` |
 | Quiet | `0x02` | `quiet` |
-| Auto | `0x09` | `balanced` |
-| Turbo | `0x03` | `performance` |
-| Full speed | `0x04` | `max-power` |
+| Auto | `0x09` | `auto` |
+| Turbo | `0x03` | `turbo` |
+| Full speed | `0x04` | `full-speed` |
 
 Sources: [XiControl protocol notes](https://github.com/Oksion/XiControl/blob/main/docs/01-wmi-protocol.md), [charge levels](https://github.com/Oksion/XiControl/blob/main/docs/12-charge-levels.md), and the [proposed kernel patch](https://lore-kernel.gnuweeb.org/platform-driver-x86/aydCB2pmfbo0BUYg@qby-laptop/T/).
 
@@ -44,7 +44,7 @@ Sources: [XiControl protocol notes](https://github.com/Oksion/XiControl/blob/mai
 - **DRV-004** Setting a level below 100% that is already reported sends no write. 100% is always written.
 - **DRV-005** A change writes code 0, waits 80 ms, writes the target and verifies it. On failure it retries once, then returns an error.
 - **DRV-006** The requested limit is reapplied if it is lost. This belongs to the daemon (BAT-014), not the driver; see `add-mifs-driver-writes`.
-- **DRV-007** Profile changes are verified by readback after the firmware settles. A mode reverted by firmware returns an error.
+- **DRV-007** Mode changes are verified by readback after the firmware settles. A refused mode returns an error.
 - **DRV-008** Firmware calls are serialized. Suspend never fails because of this driver.
 - **DRV-009** Module load changes no setting. Unload leaves the current limit in place.
 - **DRV-010** Attributes are writable by root only.
@@ -63,7 +63,7 @@ Sources: [XiControl protocol notes](https://github.com/Oksion/XiControl/blob/mai
 1. **Code 4 is disputed.** XiControl measured 80%; the kernel patch and mibookpro14-powerlimit say 90%. Until charging is observed, 90% is not offered.
 2. Which modes persist on battery. Observed 2026-12-28: Quiet and Turbo set on AC fall back to Auto after unplugging. Open: Eco, Full speed, and selecting a mode while on battery.
 3. Whether the limit is lost on AC changes and suspend on Linux. Observed 2026-12-28: not lost on unplug, reconnect, AC changes during sleep or 1 h 44 min of sleep on AC. Open: shutdown and hibernation.
-4. How tuned reacts when profiles differ between this driver and `SoC Power Slider`.
+4. Answered by ADR-0005: the driver registers no platform profile, so tuned does not see the mode.
 
 ## Verification
 

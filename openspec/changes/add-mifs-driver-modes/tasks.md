@@ -4,8 +4,8 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 ## 1. Preparation
 
-- [ ] 1.1 Accept ADR-0005 and update ADR-0003, `docs/architecture.md`, `docs/feature-parity.md` and `specs/002-mifs-driver`; verify that no document still promises a platform profile for our driver
-- [ ] 1.2 Move the shutdown test (task 1.4) here and archive `add-mifs-driver-writes`; verify `openspec validate --all --strict`
+- [x] 1.1 Accept ADR-0005 and update ADR-0003, `docs/architecture.md`, `docs/feature-parity.md` and `specs/002-mifs-driver`; verify that no document still promises a platform profile for our driver
+- [x] 1.2 Move the shutdown test (task 1.4) here and archive `add-mifs-driver-writes`; verify `openspec validate --all --strict`
 
 ## 2. Protocol
 

@@ -1,6 +1,6 @@
 # Proposal: performance modes in the driver
 
-Status: Draft 2026-12-29
+Status: Approved 2026-12-29
 
 ## Why
 

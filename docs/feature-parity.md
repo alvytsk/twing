@@ -7,7 +7,7 @@ Reference: [XiControl](https://github.com/Oksion/XiControl) at `db8168b` (2026-1
 | Charge limit 40 to 80% and 100% | Our driver | v0.2 |
 | Reapply a lost limit | Daemon | v0.2 |
 | Travel charge | Daemon policy | v0.2 |
-| Modes: Eco, Quiet, Auto, Turbo, Full speed | Our driver, `platform_profile` | v0.2 |
+| Modes: Eco, Quiet, Auto, Turbo, Full speed | Our driver ([ADR-0005](adr/0005-separate-performance-modes.md)) | v0.2 |
 | Charger wattage and weak charger warning | Our driver, read-only | v0.2 |
 | Battery health | `power_supply` | v0.2 |
 | Separate modes on AC and battery | Daemon; DMS automation must be off | v0.3 |
