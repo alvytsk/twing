@@ -25,11 +25,11 @@ After a shutdown the firmware may report 100% while it still enforces a lower li
 
 ## Performance mode
 
-The modes are `eco`, `quiet`, `auto`, `turbo` and `full-speed`. The driver sends one write and waits up to about half a second until the firmware reports the new mode. Otherwise the write fails and the file shows the mode in effect. The firmware may refuse some modes on battery, and it can change the mode by itself later.
+The modes are `eco`, `quiet`, `auto`, `turbo` and `full-speed`. The driver sends one write and waits up to about half a second until the firmware reports the new mode. Otherwise the write fails and the file shows the mode in effect. The firmware can change the mode by itself later: it was seen returning to Auto after unplugging, but not every time.
 
 The driver registers no `platform_profile`, so `tuned` and desktop power profiles neither see nor change this mode ([ADR-0005](../../docs/adr/0005-separate-performance-modes.md)).
 
-Setting a mode has **not** been tried on the laptop yet, only against fake firmware.
+On the laptop every mode was accepted and reported for 60 s, on AC and on battery. Only Eco had a measured effect so far; see `docs/research.md`.
 
 ## Build and check
 

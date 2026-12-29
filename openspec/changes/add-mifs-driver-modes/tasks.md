@@ -20,10 +20,12 @@ Do not start until `proposal.md` is marked **Approved**. Tasks marked **[approva
 
 ## 4. Laptop
 
-- [ ] 4.1 **[approval]** On AC, set Quiet, Eco, Turbo, Auto and Full speed; record readback time, the mode after 5 s and 60 s, package power under load, and an unchanged charge limit (DRV-007, DRV-009)
-- [ ] 4.2 **[approval]** On battery, try every mode; record which are accepted and kept
+- [x] 4.1 **[approval]** On AC, set Quiet, Eco, Turbo, Auto and Full speed; record readback time, the mode after 5 s and 60 s, package power under load, and an unchanged charge limit (DRV-007, DRV-009)
+- [x] 4.2 **[approval]** On battery, try every mode; record which are accepted and kept
 - [ ] 4.3 **[approval]** Unplug, reconnect and suspend in Turbo and Eco; record the mode after each step
-- [ ] 4.4 **[approval]** Switch the DMS profile and the charger; verify the firmware mode does not follow `tuned` and `tuned` logs no errors (DRV-015)
-- [ ] 4.5 **[approval]** Roll back; verify the original driver, service, limit and mode
+- [x] 4.4 **[approval]** Switch the DMS profile and the charger; verify the firmware mode does not follow `tuned` and `tuned` logs no errors (DRV-015)
+- [x] 4.5 **[approval]** Roll back; verify the original driver, service, limit and mode
 - [ ] 4.6 **[approval]** With the restore service disabled and the battery at its limit, shut down for at least an hour on AC; record the limit code and battery percentage before and after
 - [ ] 4.7 Record results in `docs/research.md` and update the driver's README; verify that every open question in `design.md` has an answer or is listed as not verified
+- [ ] 4.8 **[approval]** Compare the effect of the modes: the processor's power limits in each mode, and package power after the 32 s limit window has passed; record the results
+- [ ] 4.9 **[approval]** Repeat unplugging with the 100 W charger, reading the mode every 5 s; explain or list as open why Turbo fell back to Auto on 2026-12-28 but not on 2026-12-29
