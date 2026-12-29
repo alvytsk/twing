@@ -1,0 +1,87 @@
+#!/bin/busybox sh
+# Runs first in the VM: builds a root file system in memory around the shared
+# /usr, installs twingd there and starts systemd.
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+for module in $(cat /twing/modules/order); do insmod "/twing/modules/$module"; done
+
+mount -t 9p -o trans=virtio,version=9p2000.L,ro,msize=512000,cache=loose usr /lower
+mount -t tmpfs tmpfs /rw
+mkdir -p /rw/upper /rw/work
+mount -t tmpfs -o mode=755 tmpfs /root
+cd /root
+mkdir -p usr etc/systemd/system etc/dbus-1 etc/pam.d etc/polkit-1/rules.d var/lib/twing \
+	run proc sys dev tmp root home/user
+chmod 1777 tmp
+mount -t overlay -o lowerdir=/lower,upperdir=/rw/upper,workdir=/rw/work overlay usr
+for directory in bin sbin lib lib64; do ln -s "usr/$directory" "$directory"; done
+
+cp /lower/share/dbus-1/system.conf etc/dbus-1/ 2>/dev/null
+ln -s /usr/lib/os-release etc/os-release
+echo 0123456789abcdef0123456789abcdef > etc/machine-id
+cat > etc/passwd <<'END'
+root:x:0:0:root:/root:/bin/bash
+dbus:x:81:81::/:/sbin/nologin
+polkitd:x:114:114::/:/sbin/nologin
+user:x:1000:1000::/home/user:/bin/bash
+guest:x:1001:1001::/:/bin/bash
+nobody:x:65534:65534::/:/sbin/nologin
+END
+sed 's/^\([^:]*\):x:[0-9]*:\([0-9]*\):.*/\1:x:\2:/' etc/passwd > etc/group
+printf 'passwd: files\ngroup: files\nshadow: files\n' > etc/nsswitch.conf
+cat > etc/pam.d/twing-test <<'END'
+account required pam_permit.so
+session required pam_systemd.so class=user type=tty
+END
+
+# The packaged files, where a package would put them.
+cp /twing/twingd usr/libexec/twingd
+cp /twing/twingd.service usr/lib/systemd/system/
+cp /twing/io.github.alvytsk.Twing.service usr/share/dbus-1/system-services/
+cp /twing/io.github.alvytsk.Twing.conf usr/share/dbus-1/system.d/
+cp /twing/io.github.alvytsk.twing.policy usr/share/polkit-1/actions/
+cp /twing/test.sh usr/libexec/twing-test
+chmod 755 usr/libexec/twingd usr/libexec/twing-test
+
+ln -s /usr/lib/systemd/system/dbus-broker.service etc/systemd/system/dbus.service
+cat > etc/systemd/system/twing-test.target <<'END'
+[Unit]
+Requires=basic.target
+After=basic.target
+Wants=twingd.service twing-test.service systemd-logind.service
+AllowIsolate=yes
+END
+cat > etc/systemd/system/twing-test.service <<'END'
+[Unit]
+After=twingd.service systemd-logind.service
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/twing-test
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/ttyS0
+END
+
+# Skip slow or irrelevant work at boot.
+touch etc/.updated var/.updated
+for unit in ldconfig.service plymouth-start.service plymouth-read-write.service \
+	systemd-vconsole-setup.service systemd-journal-catalog-update.service \
+	systemd-update-done.service user@.service; do
+	ln -s /dev/null "etc/systemd/system/$unit"
+done
+
+# A boot with a remembered limit while the firmware reports 100% (code 0).
+printf 'version = 1\nlimit = 70\n' > var/lib/twing/state.toml
+mount -t debugfs debug /sys/kernel/debug
+insmod /twing/modules/fakectl.ko
+echo 0 > /sys/kernel/debug/fake/FLIM
+insmod /twing/modules/twing-mifs.ko
+umount /sys/kernel/debug
+
+mount --move /proc proc
+mount --move /sys sys
+mount --move /dev dev
+exec switch_root /root /usr/lib/systemd/systemd

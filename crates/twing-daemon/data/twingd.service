@@ -1,0 +1,50 @@
+[Unit]
+Description=Twing charge limit service
+Documentation=https://github.com/alvytsk/twing
+# The driver is loaded by hand for now. Without it the service keeps running.
+After=systemd-modules-load.service
+
+[Service]
+Type=dbus
+BusName=io.github.alvytsk.Twing
+ExecStart=/usr/libexec/twingd
+Restart=on-failure
+RestartSec=5
+StateDirectory=twing
+StateDirectoryMode=0700
+UMask=0077
+
+# Root owns the limit attribute, so no capability is needed to write it.
+CapabilityBoundingSet=
+NoNewPrivileges=true
+
+# /sys stays writable for the limit attribute.
+ProtectSystem=strict
+ProtectKernelTunables=false
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+PrivateTmp=true
+PrivateDevices=true
+
+# Kernel power events do not reach a private network namespace.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
+
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

@@ -192,6 +192,9 @@ impl<H: Hardware> Engine<H> {
             let more = policy.power_source_changed(reading.on_ac);
             effects.write = effects.write.or(more.write);
         }
+        if let Some(level) = effects.write {
+            info!("restoring the limit {level}");
+        }
         let changed = policy.remembered() != before;
         self.apply(effects, output);
         if changed {
