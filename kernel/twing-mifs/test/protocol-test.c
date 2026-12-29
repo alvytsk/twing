@@ -196,27 +196,89 @@ static void test_limit_requests(void)
 	CHECK(built == 6);
 }
 
-/* DRV-005 */
-static void test_limit_write_replies(void)
+/* DRV-017 */
+static void test_mode_names(void)
+{
+	int known = 0;
+
+	for (int code = 0; code < 256; code++) {
+		const char *expected = NULL;
+		const char *name = mifs_mode_name(code);
+
+		switch (code) {
+		case 0x02:
+			expected = "quiet";
+			break;
+		case 0x03:
+			expected = "turbo";
+			break;
+		case 0x04:
+			expected = "full-speed";
+			break;
+		case 0x09:
+			expected = "auto";
+			break;
+		case 0x0a:
+			expected = "eco";
+			break;
+		}
+		CHECK(!expected == !name);
+		CHECK(!expected || !name || !strcmp(name, expected));
+		known += !!name;
+	}
+	CHECK(known == 5);
+}
+
+/* DRV-002 */
+static void test_mode_requests(void)
+{
+	static const u8 codes[] = { 0x02, 0x03, 0x04, 0x09, 0x0a };
+	int built = 0;
+
+	for (size_t i = 0; i < ARRAY_SIZE(codes); i++) {
+		const u8 expected[MIFS_BUFFER_SIZE] = { 0, 0xfb, 0, 0x08, codes[i] };
+		u8 request[MIFS_BUFFER_SIZE];
+
+		memset(request, 0xfa, sizeof(request));
+		CHECK(mifs_build_mode_request(codes[i], request) == 0);
+		CHECK(!memcmp(request, expected, sizeof(request)));
+	}
+
+	for (int code = 0; code < 256; code++) {
+		static const u8 untouched[MIFS_BUFFER_SIZE];
+		u8 request[MIFS_BUFFER_SIZE] = { 0 };
+		int ret = mifs_build_mode_request(code, request);
+
+		built += !ret;
+		if (ret) {
+			CHECK(ret == -EINVAL);
+			CHECK(!memcmp(request, untouched, sizeof(request)));
+		}
+	}
+	CHECK(built == 5);
+}
+
+/* DRV-005, DRV-007 */
+static void test_write_replies(void)
 {
 	u8 reply[MIFS_BUFFER_SIZE] = { 0, 0x80, 0, 0x10, 0x02, 0, 0x06 };
 
-	CHECK(mifs_check_limit_reply(reply, sizeof(reply)) == 0);
-	CHECK(mifs_check_limit_reply(reply, 2) == 0);
+	CHECK(mifs_check_write_reply(reply, sizeof(reply)) == 0);
+	CHECK(mifs_check_write_reply(reply, 2) == 0);
 	for (size_t length = 0; length < 2; length++)
-		CHECK(mifs_check_limit_reply(reply, length) == -EPROTO);
-	CHECK(mifs_check_limit_reply(NULL, 0) == -EPROTO);
+		CHECK(mifs_check_write_reply(reply, length) == -EPROTO);
+	CHECK(mifs_check_write_reply(NULL, 0) == -EPROTO);
 
 	reply[1] = 0xe0;
-	CHECK(mifs_check_limit_reply(reply, sizeof(reply)) == -EOPNOTSUPP);
+	CHECK(mifs_check_write_reply(reply, sizeof(reply)) == -EOPNOTSUPP);
 	/* Reported by XiControl for a rejected level. */
 	reply[1] = 0x00;
-	CHECK(mifs_check_limit_reply(reply, sizeof(reply)) == -EPROTO);
+	CHECK(mifs_check_write_reply(reply, sizeof(reply)) == -EPROTO);
 
 	/* Only the status is known for writes, unlike for reads. */
 	reply[1] = 0x80;
 	reply[3] = 0x00;
-	CHECK(mifs_check_limit_reply(reply, sizeof(reply)) == 0);
+	CHECK(mifs_check_write_reply(reply, sizeof(reply)) == 0);
 }
 
 int main(void)
@@ -227,7 +289,9 @@ int main(void)
 	test_limit_codes();
 	test_rounding();
 	test_limit_requests();
-	test_limit_write_replies();
+	test_mode_names();
+	test_mode_requests();
+	test_write_replies();
 
 	if (failures) {
 		printf("%d checks failed\n", failures);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * MIFS firmware protocol: requests, reply checks and charge limit codes.
+ * MIFS firmware protocol: requests, reply checks, charge limit and mode codes.
  *
  * Uses no kernel services, so test/protocol-test.c can run it on the host.
  */
@@ -27,8 +27,8 @@ typedef uint8_t u8;
 #define MIFS_STATUS_UNSUPPORTED	0xe0
 
 /*
- * Every read this driver can send. The only write is the charge limit, built by
- * mifs_build_limit_request().
+ * Every read this driver can send. The only writes are built by
+ * mifs_build_limit_request() and mifs_build_mode_request().
  */
 enum mifs_read {
 	MIFS_READ_PERFORMANCE_MODE,
@@ -155,11 +155,53 @@ static inline int mifs_build_limit_request(int level, u8 request[MIFS_BUFFER_SIZ
 	return 0;
 }
 
+struct mifs_mode {
+	u8 code;
+	const char *name;
+};
+
+/* Every performance mode this driver can set, from the least power to the most. */
+static const struct mifs_mode mifs_modes[] = {
+	{ 0x0a, "eco" },
+	{ 0x02, "quiet" },
+	{ 0x09, "auto" },
+	{ 0x03, "turbo" },
+	{ 0x04, "full-speed" },
+};
+
+#define MIFS_MODE_COUNT	(sizeof(mifs_modes) / sizeof(mifs_modes[0]))
+
+/* Returns NULL for an unknown code. */
+static inline const char *mifs_mode_name(u8 code)
+{
+	size_t i;
+
+	for (i = 0; i < MIFS_MODE_COUNT; i++) {
+		if (mifs_modes[i].code == code)
+			return mifs_modes[i].name;
+	}
+
+	return NULL;
+}
+
+/* Leaves the request untouched and returns -EINVAL for an unknown code. */
+static inline int mifs_build_mode_request(u8 code, u8 request[MIFS_BUFFER_SIZE])
+{
+	if (!mifs_mode_name(code))
+		return -EINVAL;
+
+	memset(request, 0, MIFS_BUFFER_SIZE);
+	request[1] = MIFS_OPERATION_WRITE;
+	request[3] = mifs_commands[MIFS_READ_PERFORMANCE_MODE].function;
+	request[4] = code;
+	return 0;
+}
+
 /*
- * Returns 0 if the firmware accepted a limit write. Only the status byte is
- * known for writes. It does not prove that the limit changed; read it back.
+ * Returns 0 if the firmware accepted a write. Only the status byte is known for
+ * writes. It does not prove that the setting changed; read it back.
  */
-static inline int mifs_check_limit_reply(const u8 *reply, size_t length)
+static inline int mifs_check_write_reply(const u8 *reply, size_t length)
 {
 	if (length < 2)
 		return -EPROTO;

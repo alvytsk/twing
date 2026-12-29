@@ -32,7 +32,7 @@ GUI, twingctl, DMS plugin
         | D-Bus
 twingd (root) ---- policy, persistence, Polkit
         | sysfs
-twing-mifs, power_supply, platform_profile, powercap
+twing-mifs, power_supply, powercap
         | WMI (allowlist)
 firmware
 ```
@@ -103,5 +103,6 @@ Detected from v0.2, resolved by the user:
 |---|---|
 | MIFS WMI device | `xiaomi_mifs`, `bitland-mifs-wmi`, `twing-mifs` |
 | Charge limit | UPower, `xiaomi_mifs` service, TLP, Twing |
-| Power profile | tuned, DMS automation, kernel hotkey, Twing |
+| Processor profile (`platform_profile`) | tuned, DMS automation. Twing does not write it (ADR-0005) |
+| Firmware performance mode | `xiaomi_mifs` with `xicontrol`, kernel hotkey, Twing |
 | Refresh rate | DMS automation, niri config, Twing |

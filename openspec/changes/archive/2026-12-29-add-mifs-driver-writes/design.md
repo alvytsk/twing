@@ -51,7 +51,7 @@ The daemon, not the driver. BAT-014 already requires it there. The driver keeps 
 
 Task 1.2 settled this on 2026-12-28: the limit survived unplugging, reconnecting, AC changes during sleep, and 1 h 44 min of sleep on AC (`docs/research.md`). The rejected alternative was a driver that remembers the last level and restores it after resume. It adds state, a notifier and firmware writes that no observation requires.
 
-A shutdown is not tested yet (task 1.4). It does not affect the driver, since the daemon applies the limit at boot. A limit counts as lost only if the battery charges above it; a reported code 0 alone is not enough.
+A shutdown is not tested yet (moved to `add-mifs-driver-modes`, task 4.6). It does not affect the driver, since the daemon applies the limit at boot. A limit counts as lost only if the battery charges above it; a reported code 0 alone is not enough.
 
 ## Kernel source findings (task 1.3, 7.3.11)
 

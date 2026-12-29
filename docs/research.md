@@ -111,6 +111,41 @@ Mode sessions, 2026-12-28, same setup. The mode was set with `xicontrol` on AC b
 - Only the read-only driver was bound, so the firmware most likely made this change itself (inference). The limit was unchanged.
 - Not covered: whether the mode returns on reconnect, selecting Quiet or Turbo while on battery, and Eco and Full speed.
 
+Mode write session, 2026-12-29, `twing-mifs` writing the mode itself, limit 60%, battery 52 to 54%, charger reported as 30 W. Each step was done once:
+
+| Mode | Set on AC, read for 60 s | Package power on AC under load | Set on battery, read for 60 s |
+|---|---|---|---|
+| Quiet | kept | 53.0 W | kept |
+| Eco | kept | 15.7 W | kept |
+| Auto | kept | 53.0 W | kept |
+| Turbo | kept | 53.0 W | kept |
+| Full speed | kept | 53.0 W | kept |
+
+- Every write was confirmed within 3 to 12 ms. The charge limit never changed.
+- "Kept" means that the firmware reported the mode. Only Eco had a visible effect. Power was averaged from 10 to 20 s under load, inside the processor's 32 s window for the long-term limit, so this does not show whether the other modes differ. The next session does.
+- On battery the effect was not measured. The reports contradict the third-party claims that some modes are refused there, but do not prove that the modes are in force.
+- Turbo was still reported 21 s after unplugging. On 2026-12-28 Quiet and Turbo had become Auto within 5 s. The next session shows that the driver is not the cause.
+- Eco was kept after reconnecting the charger and after 98 s of sleep on AC.
+- `tuned` changed `platform_profile` on every charger and DMS change; the firmware mode did not follow. The driver registered no handler.
+- No kernel warnings. Rollback restored the original driver, service, limit and mode.
+
+Second mode session, 2026-12-29, original 100 W charger, limit 60%, battery 56 to 60%. Each mode ran 60 s of load on all cores once; power is the average of the last 15 s. "Limit" is the processor's long-term limit in `intel-rapl-mmio` at the end of the load:
+
+| Mode | AC: power | AC: limit | AC: hottest sensor | Battery: power | Battery: limit |
+|---|---|---|---|---|---|
+| Eco | 14.9 W | 15 W | 58 °C | 9.5 W | 25 W |
+| Quiet | 15.0 W | 15 W | 56 °C | 9.5 W | 25 W |
+| Auto | 35.0 W | 35 W | 80 °C | 9.8 W | 40 W |
+| Turbo | 36.0 W | 36 W | 78 °C | 9.7 W | 58 W |
+| Full speed | 50.0 W | 50 W | 94 °C | 9.5 W | 58 W |
+
+- On AC the modes work: power settled at the limit that belongs to the mode. Under this load Eco equals Quiet and Turbo is close to Auto. Other differences, such as fan speed, were not measured.
+- On battery the limit also changed with the mode, but power stayed below 10 W in all of them. `tuned` was in `powersave`, which turns off processor boost, so this profile and not the firmware mode most likely held the power down (inference).
+- The limit changes under load, not when the mode is set. Two seconds after a change it still had the previous value.
+- After unplugging the 100 W charger, Turbo and Quiet were Auto at the first reading, 5 s later, and stayed Auto after reconnecting. This matches 2026-12-28. With the charger that reported 30 W, Turbo was kept. The charger is the only known difference (one observation).
+- No kernel warnings. Rollback restored the original driver, service, limit and mode.
+- Not covered: Eco when unplugged, Turbo during sleep, other `tuned` profiles on battery.
+
 ## XiControl findings for TM2424 (Third-party)
 
 - Charge levels are 40, 50, 60, 70, 80 and 100%. It reports no 90% level, which contradicts the kernel patch.
@@ -127,6 +162,7 @@ Mode sessions, 2026-12-28, same setup. The mode was set with `xicontrol` on AC b
 - [Platform profile](https://docs.kernel.org/userspace-api/sysfs-platform_profile.html): with several handlers, the legacy file offers only common profiles and reads `custom` when they differ.
 - Fedora uses [tuned-ppd](https://fedoraproject.org/wiki/Changes/TunedAsTheDefaultPowerProfileManagementDaemon) to serve the power-profiles-daemon D-Bus API.
 - [UPower](https://upower.freedesktop.org/docs/Device.html) can enable a preset threshold through `EnableChargeThreshold`. It becomes a second possible owner once the kernel exposes the attribute.
+- Observed on 2026-12-29: `platform_profile` was `low-power` on battery and `performance` with the charger connected, set by `tuned` (`throughput-performance`) from the DMS settings. The kernel passes such writes to every registered handler (ADR-0005).
 
 ## Dux Shell (Observed in the 2.2.1 source)
 

@@ -45,11 +45,12 @@ run_vm() {
 }
 
 run_vm limits &
+run_vm modes &
 run_vm lifecycle &
 wait
 
 status=0
-for part in limits lifecycle; do
+for part in limits modes lifecycle; do
 	echo "== $part"
 	cat "$work/$part.log"
 	grep -q "^RESULT passed" "$work/$part.log" || status=1

@@ -7,7 +7,7 @@
 /* Order matches FSET in fake-firmware.asl. */
 static const char * const names[] = {
 	"FLIM", "FMOD", "FLOG", "FBAD", "FGAP", "FREJ", "FIGN", "FRST", "FRDF",
-	"FACP",
+	"FACP", "FMLG", "FMDL", "FMRJ", "FMIG", "FMRD",
 };
 
 static struct dentry *directory;
